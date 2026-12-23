@@ -1,7 +1,7 @@
 {
   "screen": "trains",
-  "name": "Linz Hbf",
-  "station": 8100013,
-  "seconds": 16,
-  "title": "Next train"
+  "title": "Next train",
+  "name": "Wien Hbf",
+  "station": 8103000,
+  "seconds": 16
 }
