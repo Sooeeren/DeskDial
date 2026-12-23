@@ -85,20 +85,20 @@ const EV=[['star','New GitHub star'],['print','Print finished'],['plane','Big or
 $('ev').append(...EV.map(([k,t])=>el('label',{className:'sw'},el('span',{textContent:t}),el('button',{type:'button',textContent:'Try it',onclick:e=>{e.preventDefault();act({action:'test',event:k});say('Look at the display')}}),el('input',{type:'checkbox',id:'e-'+k,onchange:e=>set({events:{[k]:e.target.checked}})}))));
 $('days').append(...[['christmas','Try Christmas'],['newyear','Try New Year'],['birthday','Try birthday']].map(([k,t])=>el('button',{textContent:t,onclick:()=>{act({action:'test',event:k});say('Look at the display')}})));
 const move=(i,d)=>{const a=S.settings.screens.slice();[a[i],a[i+d]]=[a[i+d],a[i]];set({screens:a},'')};
-const why={'printer':'no print running','today':'no special day','github':'loading','claude-usage':'sign in to Claude Code on the board'};
+const why={'printer':'no print running','today':'no special day','github':'loading'};
 function list(){const a=S.settings.screens,f=document.activeElement?.dataset?.k;
  $('list').replaceChildren(...a.map((r,i)=>{const t=S.titles[r.id],wait=S.ready[r.id]===false;
   const sw=el('input',{type:'checkbox',checked:r.on,onchange:e=>{r.on=e.target.checked;set({screens:a},'')}});sw.setAttribute('aria-label','Use '+t);sw.dataset.k='s'+r.id;
   const sec=el('input',{type:'number',min:5,max:300,value:r.seconds,disabled:!S.timed[r.id],onchange:e=>{r.seconds=+e.target.value||15;set({screens:a})}});sec.setAttribute('aria-label','Seconds for '+t);sec.dataset.k='n'+r.id;
   const st=el('select',{className:'st',hidden:!S.styles[r.id].length,onchange:async e=>{r.style=e.target.value;await set({screens:a},'');act({action:'show',id:r.id});say('Showing '+t)}},...S.styles[r.id].map(([v,n])=>el('option',{value:v,textContent:n,selected:r.style===v})),el('option',{value:'mix',textContent:'All, in turn',selected:r.style==='mix'}));st.setAttribute('aria-label','Style of '+t);st.dataset.k='y'+r.id;
   const up=el('button',{textContent:'↑',disabled:i===0,onclick:()=>move(i,-1)}),dn=el('button',{textContent:'↓',disabled:i===a.length-1,onclick:()=>move(i,1)});up.setAttribute('aria-label',t+' earlier');dn.setAttribute('aria-label',t+' later');up.dataset.k='u'+r.id;dn.dataset.k='d'+r.id;
-  const name=el('button',{className:'t',onclick:()=>{act({action:'show',id:r.id});say('Showing '+t)}},t,el('small',{textContent:wait?'Skipped, '+(why[r.id]||'no data yet'):S.current===r.id?'On now':''}));name.dataset.k='t'+r.id;
+  const name=el('button',{className:'t',onclick:()=>{act({action:'show',id:r.id});say('Showing '+t)}},t,el('small',{textContent:wait?'Skipped, '+(S.notes[r.id]||why[r.id]||'no data yet'):S.current===r.id?'On now':''}));name.dataset.k='t'+r.id;
   return el('li',{className:(S.current===r.id?'now ':'')+(r.on?'':'off')},sw,name,st,el('span',{className:'sec'},sec,'s'),el('span',{className:'mv'},up,dn))}));
  if(f)document.querySelector(`[data-k="${CSS.escape(f)}"]`)?.focus()}
 let shown='';
 function draw(){const s=S.settings,n=s.night;$('now').textContent=S.night&&S.current==='night'?'Night mode':S.titles[S.current]||(S.current==='moment'?'A special moment':'Starting');
  $('hold').textContent=S.hold?'Play all again':'Keep this one';$('hold').className=S.hold?'hot':'';$('info').textContent=(S.heat?`Board at ${S.heat} °C. `:'')+(S.night?'Night mode is on now.':'');
- const k=JSON.stringify([s.screens,S.current,S.ready]);if(k!==shown&&!(['number','select-one'].includes(document.activeElement?.type)&&$('list').contains(document.activeElement))){shown=k;list()}
+ const k=JSON.stringify([s.screens,S.current,S.ready,S.notes]);if(k!==shown&&!(['number','select-one'].includes(document.activeElement?.type)&&$('list').contains(document.activeElement))){shown=k;list()}
  if(!$('change').length)$('change').append(...S.changes.map(([v,n])=>el('option',{value:v,textContent:n})));if(!busy($('change')))$('change').value=s.change;
  if(!busy($('fps')))$('fps').value=s.fps;$('n-on').checked=n.on;for(const q of['from','to','level'])if(!busy($('n-'+q)))$('n-'+q).value=n[q];
  for(const[q]of EV)$('e-'+q).checked=s.events[q];$('special').checked=s.special;if(!busy($('name')))$('name').value=s.name;

@@ -89,7 +89,7 @@ class Pictures(unittest.TestCase):
 
     def test_claude_usage(self):
         at = datetime(2026, 12, 23, 22, 31)
-        a = claudeusage.read("Current session: 41% used \u00b7 resets 12:19am (Europe/Vienna)\nCurrent week (all models): 23% used \u00b7 resets Dec 27 at 9am (UTC)\nCurrent week (Other only): 5% used", at)
+        a = claudeusage.read("You are currently using your subscription\n\nCurrent session: 41% used \u00b7 1h 27m of 5h \u00b7 resets Dec 24, 12:19am (Europe/Vienna)\nCurrent week (all models): 23% used \u00b7 day 6 of 7 \u00b7 resets Dec 27, 9am (UTC)\nCurrent week (Other only): 5% used", at)
         self.assertEqual(a, {"session": (41, datetime(2026, 12, 24, 0, 19)), "week": (23, datetime(2026, 12, 27, 10))})
         self.assertEqual(claudeusage.read("Current session\n 7% used\n Resets 1am\n\nCurrent week (all models)\n 100% used\n Resets Jan 2, 9am", at)["week"], (100, datetime(2027, 1, 2, 9)))
         self.assertEqual(claudeusage.read("Total cost: $0.00", at), {}); self.assertEqual(claudeusage.until(datetime(2026, 12, 24, 0, 19), at), "in 1 h 48 min")
@@ -107,6 +107,8 @@ class Pictures(unittest.TestCase):
             os.chmod(f, 0o755)
             self.assertEqual(claudeusage.ClaudeUsage({"claude": f}).ask(), {"session": (12, None)})
             self.assertRaises(ValueError, claudeusage.ClaudeUsage({"claude": "/bin/true"}).ask)
+            late = claudeusage.ClaudeUsage({"claude": f + "2"}); late.prepare(1); time.sleep(.5); self.assertIn("not installed", late.note)
+            os.rename(f, f + "2"); time.sleep(4); self.assertTrue(late.ready(), "notices a later install by itself"); self.assertEqual(late.note, "")
 
     def test_your_own_files_come_first(self):
         with tempfile.TemporaryDirectory() as d:

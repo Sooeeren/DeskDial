@@ -73,24 +73,39 @@ class ClaudeUsage(Screen):
     every, keep = 600, 3 * 3600
 
     def setup(self):
-        self.cache = {}
+        self.cache, self.note = {}, "asking Claude Code"
+
+    def program(self):
+        return self.cfg.get("claude") or shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
+
+    def signs(self):
+        """Changes when Claude Code is installed or signed in. Only looks at the date of the files."""
+        date = lambda p: os.stat(p).st_mtime if os.path.exists(p) else 0
+        return date(self.program()), date(os.path.expanduser("~/.claude/.credentials.json"))
 
     def fetch(self):
-        try:
-            return self.ask()
-        except Exception:
-            time.sleep(120)  # each try starts a big program, so do not hurry
-            raise
+        wait = 120
+        while True:
+            before = self.signs()
+            try:
+                data = self.ask(); self.note = ""
+                return data
+            except Exception as e:
+                self.note = str(e) if isinstance(e, (ValueError, FileNotFoundError)) else "Claude Code did not answer"
+                print("ClaudeUsage: %s %s" % (type(e).__name__, e), flush=True)
+            end = time.monotonic() + wait; wait = 900  # each try starts a big program, so do not hurry
+            while time.monotonic() < end and self.signs() == before:
+                time.sleep(3)
 
     def ask(self):
-        program = self.cfg.get("claude") or shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
+        program = self.program()
         if not os.path.exists(program):
-            raise FileNotFoundError("Claude Code is not installed on this board")
+            raise FileNotFoundError("Claude Code is not installed on the board")
         r = subprocess.run(["nice", "-n", "15", program, "-p", "/usage", "--no-session-persistence"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                            timeout=90, cwd=tempfile.gettempdir(), env={**os.environ, "TZ": str(ZONE), "DISABLE_AUTOUPDATER": "1", "NO_COLOR": "1"})
         data = read(r.stdout.decode("utf-8", "replace"), now())
         if "session" not in data and "week" not in data:
-            raise ValueError("no plan limits in the answer, is Claude Code signed in?")
+            raise ValueError("sign in to Claude Code on the board")
         return data
 
     def value(self, key, at):

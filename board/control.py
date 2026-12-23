@@ -127,7 +127,7 @@ class Control:
         ready = lambda o: getattr(o, "ready", lambda: True)()
         heat = temperature()
         return {"settings": s, "titles": {i: n[0] for i, n in self.names.items()}, "timed": {i: n[2] for i, n in self.names.items()}, "ready": {i: bool(ready(o)) for i, o in self.info.items()},
-                "current": self.current, "hold": self.hold, "night": self.night(), "printer": getattr(self.info.get("printer"), "note", ""), "heat": heat and round(heat), "styles": {i: n[3] for i, n in self.names.items()}, "changes": CHANGES, "time": now().strftime("%H:%M")}
+                "notes": {i: getattr(o, "note", "") for i, o in self.info.items() if i != "printer"}, "current": self.current, "hold": self.hold, "night": self.night(), "printer": getattr(self.info.get("printer"), "note", ""), "heat": heat and round(heat), "styles": {i: n[3] for i, n in self.names.items()}, "changes": CHANGES, "time": now().strftime("%H:%M")}
 
     def picture(self):
         a = np.frombuffer(bytes(self.fb), ">u2").reshape(360, 360).astype("uint16")
