@@ -87,7 +87,8 @@ Curious about the details? [How it works](docs/how-it-works.md).
 
 ## Good to know
 
-- "Now playing" and "Claude usage" are recordings with made-up content. They are not connected to anything yet.
+- "Now playing" is a recording with a made-up song. It is not connected to anything yet.
+- "Claude usage" reads the text that Claude Code prints. If a new version words it differently, the screen is skipped until the code is adapted.
 - The Bambu Lab connection has only been tested with a simulated printer so far.
 - Train times come from the ÖBB departure board, which is not an official API.
 - The board runs warm. With a passive heatsink mine settles at about 66 °C doing nothing and 71 °C while drawing 25 pictures per second. Drawing only 10 saves 2 °C, so leave air holes in a case and move some air if you want it cooler.

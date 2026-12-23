@@ -15,9 +15,20 @@ Styles, order, on and off, seconds per screen, night mode, moments, birthday and
 | `08-fishbowl@….anim` | A cat and a goldfish | grey, ginger, black | |
 | `08-printer.live` | Running 3D print | growing vase, big numbers, blueprint | on the control page |
 | `09-now-playing@….anim` | A song | record, cassette, equalizer | a recording with a made-up song |
-| `10-claude-usage@….anim` | Claude usage | paper, dark, fill level | a recording with made-up numbers |
+| `10-claude-usage.live` | How much of your Claude plan is used | paper, dark, fill level | see below |
 
-The last two are pure decoration for now and not connected to anything. "All, in turn" on the control page shows the next style each time a screen comes up.
+"Now playing" is pure decoration for now and not connected to anything. "All, in turn" on the control page shows the next style each time a screen comes up.
+
+## Claude usage
+
+Shows your current session and week, for claude.ai plans with usage limits. The board asks [Claude Code](https://code.claude.com) with its `/usage` command, at most every ten minutes and only around the time the screen is shown. That uses nothing of your plan. Install Claude Code on the board and sign in once:
+
+```
+curl -fsSL https://claude.ai/install.sh | bash
+~/.local/bin/claude auth login
+```
+
+Your sign-in is then stored on the board by Claude Code, so only do this on a board you trust. To undo it: `~/.local/bin/claude auth logout`. Without a sign-in the screen is skipped.
 
 ## Transitions
 

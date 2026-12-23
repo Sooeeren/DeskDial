@@ -5,7 +5,7 @@ import numpy as np
 
 BOARD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "board")
 sys.path[:0] = [BOARD, os.path.join(BOARD, "screens")]
-import player, control, today, clock, printer, boardstats, github, trains, weather, flights, base, moments, transitions  # noqa: E402
+import player, control, claudeusage, today, clock, printer, boardstats, github, trains, weather, flights, base, moments, transitions  # noqa: E402
 
 NAMES = {"clock": ("Clock", 20, True, [("day", "Day ring"), ("stack", "Big digits")]), "fishbowl": ("Cat", 16, False, []), "today": ("Special days", 14, True, [("scene", "Scenes")])}
 
@@ -86,6 +86,27 @@ class Pictures(unittest.TestCase):
             self.assertTrue((a == old).all() and (b == new).all(), name + " must not draw on its input")
             fb = bytearray(old.astype(">u2").tobytes()); player.change(name, b, fb, player.NoPanel()); self.assertEqual(fb, b.astype(">u2").tobytes(), name)
         fb = bytearray(360 * 360 * 2); player.change("none", b, fb, player.NoPanel()); self.assertEqual(fb, b.astype(">u2").tobytes())
+
+    def test_claude_usage(self):
+        at = datetime(2026, 12, 23, 22, 31)
+        a = claudeusage.read("Current session: 41% used \u00b7 resets 12:19am (Europe/Vienna)\nCurrent week (all models): 23% used \u00b7 resets Dec 27 at 9am (UTC)\nCurrent week (Other only): 5% used", at)
+        self.assertEqual(a, {"session": (41, datetime(2026, 12, 24, 0, 19)), "week": (23, datetime(2026, 12, 27, 10))})
+        self.assertEqual(claudeusage.read("Current session\n 7% used\n Resets 1am\n\nCurrent week (all models)\n 100% used\n Resets Jan 2, 9am", at)["week"], (100, datetime(2027, 1, 2, 9)))
+        self.assertEqual(claudeusage.read("Total cost: $0.00", at), {}); self.assertEqual(claudeusage.until(datetime(2026, 12, 24, 0, 19), at), "in 1 h 48 min")
+        s = claudeusage.ClaudeUsage({}); self.assertFalse(s.ready()); s.data = a; s.stamp = time.monotonic()
+        for s.style, _ in s.STYLES:
+            self.check(s, 0, 1, 4)
+        self.assertEqual(s.value("session", datetime(2026, 12, 24, 1))[0], 0, "starts again after the reset")
+
+    @unittest.skipIf(os.name == "nt", "needs nice and sh")
+    def test_asks_claude_code(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "claude")
+            with open(f, "w") as o:
+                o.write('#!/bin/sh\n[ "$1 $2" = "-p /usage" ] && echo "Current session: 12% used"\n')
+            os.chmod(f, 0o755)
+            self.assertEqual(claudeusage.ClaudeUsage({"claude": f}).ask(), {"session": (12, None)})
+            self.assertRaises(ValueError, claudeusage.ClaudeUsage({"claude": "/bin/true"}).ask)
 
     def test_your_own_files_come_first(self):
         with tempfile.TemporaryDirectory() as d:
