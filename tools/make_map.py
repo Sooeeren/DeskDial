@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the relief map behind the planes screen for any place.
 
-    python tools/make_map.py 48.306 14.286 --river Donau=4.4 --river Enns=2.3
+    python tools/make_map.py 48.208 16.372 --river Donau=4.4
 
 Downloads rivers, motorways and towns from OpenStreetMap (Overpass) and terrain tiles, keeps them in
 tools/data/, and writes board/assets/map.png and map.json. Then put the same lat, lon and radius_km into
@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "board", "assets")
-AGENT = {"User-Agent": "round-display map tool (hobby desk display)"}
+AGENT = {"User-Agent": "deskdial map tool (hobby desk display)"}
 N, S, CX, CY, R, ZOOM = 360, 4, 180, 128, 116, 10   # must match board/screens/flights.py
 HEIGHTS = [(0, (25, 40, 50)), (320, (29, 47, 55)), (500, (38, 58, 62)), (800, (52, 73, 74)), (1200, (84, 101, 102)), (1800, (150, 163, 168)), (3000, (214, 222, 226))]
 

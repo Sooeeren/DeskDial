@@ -1,9 +1,9 @@
 {
   "screen": "flights",
-  "place": "Linz",
-  "lat": 48.306,
-  "lon": 14.286,
+  "title": "Planes",
+  "place": "Vienna",
+  "lat": 48.208,
+  "lon": 16.372,
   "radius_km": 30,
-  "seconds": 20,
-  "title": "Planes"
+  "seconds": 20
 }

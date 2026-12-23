@@ -2,13 +2,14 @@
 
 Positions: adsb.lol, or adsb.fi if that fails. Routes: adsbdb.com. All free, no key.
 Settings are in frames/06-planes.live. The lat and lon there are sent to the position service.
-map.png shows the area in map.json. Rivers, roads and towns (c) OpenStreetMap contributors (ODbL),
+map.png shows the area in map.json; both can be replaced in board/my/. Rivers, roads and towns (c) OpenStreetMap contributors (ODbL),
 terrain from Mapzen terrain tiles (EU-DEM, produced using Copernicus data, and SRTM).
 With another place or radius the planes still work, on a plain background.
 """
 import json, math, os, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
-from base import ASSETS
+from base import ASSETS, Styled, arc, disc, fit, mine, mix, now as local_now
 
 N, CX, CY, R, TOP = 360, 180, 128, 116, 252
 WHITE, DEEP, CORAL = (244, 248, 249), (13, 22, 29), (255, 134, 92)
@@ -41,7 +42,7 @@ def city(s):
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "round-display/1.0 (hobby desk display)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "deskdial/1.0 (hobby desk display)"})
     with urllib.request.urlopen(req, timeout=8) as r:
         return json.loads(r.read(4000000))
 
@@ -52,7 +53,8 @@ def clean(s, n=40):
     return "".join(c for c in s if c.isprintable() and c < "\u0100")[:n].strip()
 
 
-class Flights:
+class Flights(Styled):
+    STYLES = (('relief', 'Relief map'), ('sky', 'Looking up'), ('list', 'Flight list'))
     def __init__(self, cfg):
         self.lat, self.lon = float(cfg["lat"]), float(cfg["lon"])
         self.km = min(400, max(5, float(cfg.get("radius_km", 50))))
@@ -146,10 +148,10 @@ class Flights:
     def art(self):
         self.bg = Image.new("RGB", (N, N), "#1c2c36")
         try:
-            with open(os.path.join(ASSETS, "map.json")) as f:
+            with open(mine("map.json")) as f:
                 m = json.load(f)
             if abs(m["lat"] - self.lat) < .02 and abs(m["lon"] - self.lon) < .02 and m["radius_km"] == self.km:
-                self.bg = Image.open(os.path.join(ASSETS, "map.png")).convert("RGB")
+                self.bg = Image.open(mine("map.png")).convert("RGB")
             else:
                 d = ImageDraw.Draw(self.bg)
                 for q in (R, R * 2 / 3):
@@ -245,7 +247,7 @@ class Flights:
         self.cache[key] = im
         return im
 
-    def frame(self, t):
+    def draw_relief(self, t):
         """RGB image at t seconds into the screen."""
         now = time.monotonic()
         if t < .1:
@@ -292,4 +294,65 @@ class Flights:
             q = max(0, q)
             card = Image.blend(self.old, card, q * q * (3 - 2 * q))
         im.paste(card, (0, TOP))
+        return im
+
+    # ---- looking up from home
+    def draw_sky(self, t):
+        """The dome of the sky: straight up is the middle, the horizon is the edge. North is at the top."""
+        now_, real = time.monotonic(), local_now(); key = real.minute // 4
+        if getattr(self, "dome_key", None) != key:
+            self.dome_key = key; from clock import elevation, tint
+            e = elevation(real, self.lat, self.lon); low = mix(tint(e), (16, 24, 52), .1 if e > 6 else .42); high = mix(low, (8, 14, 34), .82 if e < 6 else .45); yy, xx = np.mgrid[0:N, 0:N].astype("float32") - 179.5; r = np.clip(np.hypot(xx, yy) / 176, 0, 1)[..., None] ** 1.7
+            a = np.array(high) + (np.array(mix(low, (20, 28, 48), .25 if e > 6 else .1)) - np.array(high)) * r; im = Image.fromarray(np.clip(a, 0, 255).astype("uint8")).resize((N * 3, N * 3), Image.BICUBIC); d = ImageDraw.Draw(im, "RGBA")
+            if e < -5:
+                rng = np.random.default_rng(3)
+                for x, y, b in rng.random((130, 3)):
+                    q = .6 + b * 1.6; d.ellipse([x * N * 3 - q, y * N * 3 - q, x * N * 3 + q, y * N * 3 + q], fill=(255, 255, 255, int(60 + 170 * b)))
+            for el in (30, 60):
+                q = (90 - el) / 90 * 168 * 3; d.ellipse([540 - q, 540 - q, 540 + q, 540 + q], outline=(255, 255, 255, 46), width=3)
+            for s, x, y in (("N", 180, 17), ("E", 343, 180), ("W", 17, 180)):
+                d.text((x * 3, y * 3), s, font=self.font(600, 45), fill=(255, 255, 255, 210), anchor="mm")
+            y = np.linspace(0, 1, N)[:, None, None]; f = np.clip((y - .68) / .16, 0, 1); f = f * f * (3 - 2 * f) * .86; self.dome = Image.fromarray((np.asarray(im.resize((N, N), Image.LANCZOS)) * (1 - f) + np.array(DEEP) * f).astype("uint8"))
+        im = self.dome.copy(); seen = []
+        for p in self.near(now_):
+            x, y = self.pos(p, now_); flat = max(.05, math.hypot(x, y)); el = math.degrees(math.atan2(p["alt"] / 1000, flat)); r = (90 - el) / 90 * 168; far = math.hypot(flat, p["alt"] / 1000); seen.append((far, p, 180 + x / flat * r, 180 + y / flat * r, el, math.degrees(math.atan2(x, -y)) % 360))
+        seen.sort(key=lambda s: s[0]); shown = [s for s in seen if s[3] < 250][:4]; pick = shown[int(t / 5) % len(shown)] if shown else None
+        for s in reversed(seen[:25]):
+            far, p, x, y, el, az = s; on = s is pick; c = p["cat"]; kind = "heli" if c == "A7" else "prop" if c in ("A1", "B1", "B4") else "jet"; size = max(.5, min(1.5, 17 / far)); size = round(size * 8) / 8; deg = int(round(p["track"] / 3)) * 3 % 360; fade = min(1, max(0, (264 - y) / 16))
+            body, _ = self.masters(kind, size, deg); col = CORAL if on else WHITE
+            if p["alt"] > 6500 and kind == "jet":
+                self.stamp_at(im, self.trail(deg, int(min(70, 40 * size + 25) / 5) * 5), x, y, WHITE, 2, .9 * fade)
+            if on:
+                arc(im, 24, 2, 0, 360, CORAL, int(x), int(y))
+            self.stamp_at(im, body, x, y, col, alpha=fade)
+        d = ImageDraw.Draw(im)
+        if pick:
+            far, p, x, y, el, az = pick; r, _ = self.route(p); where = ("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")[int((az + 22.5) // 45) % 8]
+            fit(d, "%s to %s" % (r["a"], r["b"]) if r else p["call"] or p["reg"] or "Unknown", 180, 283, 600, 23, 15, 262); fit(d, "look %s, %d\u00b0 up" % (where, el) if el < 75 else "almost straight above you", 180, 308, 500, 16, 13, 230, CORAL); fit(d, "%s, %d km away" % (TYPES.get(p["type"], p["type"]) or "Aircraft", round(far)), 180, 329, 400, 13, 12, 180, (188, 202, 209))
+        else:
+            old = self.stamp is None or time.monotonic() - self.stamp > 90; fit(d, "No flight data" if old else "Empty sky", 180, 290, 600, 26, 18, 250); fit(d, "waiting for the internet" if old else "nothing within %d km" % self.km, 180, 317, 400, 15, 13, 210, (188, 202, 209))
+        return im
+
+    # ---- a list of what is up there
+    def draw_list(self, t):
+        if not hasattr(self, "lbg"):
+            self.lbg = disc((22, 34, 44))
+        im = self.lbg.copy(); d = ImageDraw.Draw(im); now_ = time.monotonic(); near = self.near(now_); rows = near[:5]; fit(d, "Overhead now", 180, 46, 600, 21, 16, 220); fit(d, "%d plane%s within %d km" % (len(near), "" if len(near) == 1 else "s", self.km), 180, 70, 400, 14, 12, 220, (138, 156, 166))
+        if not rows:
+            old = self.stamp is None or time.monotonic() - self.stamp > 90; fit(d, "No flight data" if old else "Clear skies", 180, 178, 600, 28, 18, 280); return im
+        top = 186 - len(rows) * 21 + 22
+        for i, p in enumerate(rows):
+            q = min(1, max(0, (t - .15 - i * .1) / .45)); q = q * q * (3 - 2 * q)
+            if q <= 0:
+                continue
+            r, part = self.route(p); y = int(top + i * 42); x = int(30 * (1 - q)); half = math.sqrt(max(0, 170 ** 2 - (max(abs(y - 16 - 180), abs(y + 18 - 180))) ** 2)); x0, x1 = max(34, 180 - half + 10) + x, min(326, 180 + half - 10) + x; ink, soft = mix((22, 34, 44), WHITE, q), mix((22, 34, 44), (150, 168, 178), q)
+            if i:
+                d.line([(x0, y - 21), (x1, y - 21)], fill=(38, 52, 63))
+            deg = int(round(p["track"] / 3)) * 3 % 360; self.stamp_at(im, self.masters("jet", .62, deg)[0], x0 + 12, y, CORAL if i == 0 else WHITE, alpha=q); a = "%.1f km" % (p["alt"] / 1000); d.text((x1, y - 8), a, font=self.font(500, 16), fill=ink, anchor="rm"); d.text((x1, y + 10), "%d km/h" % round(p["kmh"], -1), font=self.font(400, 12), fill=soft, anchor="rm")
+            wide = x1 - x0 - 32 - 74
+            if r and r["ca"] and r["cb"]:
+                w = d.textlength(r["ca"], font=self.font(600, 19)); d.text((x0 + 32, y - 8), r["ca"], font=self.font(600, 19), fill=ink, anchor="lm"); a, b = x0 + 40 + w, x0 + 88 + w; d.line([(a, y - 7), (b, y - 7)], fill=(58, 74, 86), width=3); d.line([(a, y - 7), (a + (b - a) * part * q, y - 7)], fill=CORAL, width=3); d.text((b + 8, y - 8), r["cb"], font=self.font(600, 19), fill=ink, anchor="lm")
+            else:
+                fit(d, p["call"] or p["reg"] or "Unknown", x0 + 32, y - 8, 600, 19, 14, wide, ink, "lm")
+            fit(d, " ".join(v for v in ((r or {}).get("air", ""), TYPES.get(p["type"], p["type"])) if v) or "Private flight", x0 + 32, y + 10, 400, 13, 12, wide, soft, "lm")
         return im
