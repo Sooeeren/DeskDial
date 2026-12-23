@@ -3,8 +3,8 @@ import math
 from datetime import date, datetime, timedelta
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
-from base import N, TAU, WHITE, ease, fit, font, mix, now
-from weather import Weather, WATER
+from base import N, TAU, WHITE, Styled, disc, ease, fit, font, mix, now
+from weather import Weather, WATER, skyline
 
 SOFT, GOLD = (204, 214, 226), (255, 208, 120)
 PARTY = [(255, 134, 92), (255, 208, 120), (120, 214, 170), (110, 176, 238), (238, 130, 170)]
@@ -46,11 +46,14 @@ class Fireworks:
                     d.line([(x + tail * math.cos(a), y + tail * math.sin(a) + g * .75), (x + q * math.cos(a), y + q * math.sin(a) + g)], fill=mix((255, 255, 255), c, min(1, s * 3)) + (int(255 * fade),), width=2)
 
 
-class Today:
+class Today(Styled):
+    STYLES = (("scene", "Scenes"), ("poster", "Poster"), ("lights", "String lights"))
     birthday, person = "", ""
 
     def __init__(self, cfg):
         self.seconds = max(6, float(cfg.get("seconds", 14)))
+        self.city = str(cfg.get("skyline", ""))
+        self.what = None
         rng = np.random.default_rng(8)
         self.flakes = [Weather.dots(None, rng, n, r) for n, r in ((80, 1.0), (46, 1.7), (20, 2.6))]
         self.fire = Fireworks(); self.cache = {}
@@ -80,7 +83,7 @@ class Today:
         if not hasattr(self, "_town"):
             y = np.linspace(0, 1, N)[:, None]; cols = [(6, 11, 30), (16, 28, 62), (44, 62, 108)]
             g = np.concatenate([np.interp(y, [0, .5, .85], [c[i] for c in cols]) for i in range(3)], 1)
-            base = Image.fromarray(np.repeat(g[:, None], N, 1).astype("uint8")); sky = Weather.skyline(None, (52, 66, 106), (13, 18, 34), 1, True)
+            base = Image.fromarray(np.repeat(g[:, None], N, 1).astype("uint8")); sky = skyline(self.city, (52, 66, 106), (13, 18, 34), 1)
             self._base, self._town = base, sky
         return self._base.copy(), self._town
 
@@ -126,7 +129,11 @@ class Today:
             im.paste(WHITE, (0, 0), ImageChops.offset(m, int(math.sin(t * .5 + i * 2) * 16 + t * 5), int(t * (22 + i * 16))))
 
     def frame(self, t, what=None):
-        n = now(); what = what or occasion(n, self.birthday) or "advent"
+        self.what = what
+        return super().frame(t)
+
+    def draw_scene(self, t):
+        n, what = now(), self.what; what = what or occasion(n, self.birthday) or "advent"
         if what in ("advent", "christmas"):
             base, lights = self.tree(); im = base.copy()
             for i, (x, y, c) in enumerate(lights):
@@ -177,4 +184,41 @@ class Today:
             d.polygon([((xx + p * ca - q * sa) * 2, (yy + p * sa + q * ca) * 2) for p, q in ((-w, -r * .6), (w, -r * .6), (w, r * .6), (-w, r * .6))], fill=c + (255,))
         lay = lay.reduce(2); im.paste(lay.convert("RGB"), (0, 0), lay.getchannel("A"))
         self.say(im, "Happy birthday", 72, 600, 32, 270); self.say(im, self.person, 110, 600, 27, 230, GOLD) if self.person else None
+        return im
+
+    def lines(self, what, n):
+        """(big, small) text for the plain styles."""
+        if what == "advent":
+            k = 24 - n.day; return str(k), "day until Christmas" if k == 1 else "days until Christmas"
+        if what == "eve":
+            left = max(0, int((datetime(n.year + 1, 1, 1) - n).total_seconds()) + 1); return (str(left) if left <= 60 else "%d:%02d" % (left // 3600, left // 60 % 60)), "until %d" % (n.year + 1)
+        return {"christmas": ("Merry", "Christmas"), "newyear": (str(n.year if n.month == 1 else n.year + 1), "Happy New Year"), "birthday": ("Hooray", "Happy birthday" + (", " + self.person if self.person else ""))}[what]
+
+    def draw_poster(self, t):
+        """Flat colour, huge type, a few falling shapes."""
+        n = now(); what = self.what or occasion(n, self.birthday) or "advent"; back, ink, bits = {"advent": ((176, 42, 48), (255, 240, 220), [(255, 240, 220)]), "christmas": ((24, 92, 66), (255, 240, 220), [(255, 240, 220), (228, 78, 74)]), "eve": ((26, 28, 74), (255, 214, 120), [(255, 214, 120), (238, 130, 170)]), "newyear": ((26, 28, 74), (255, 214, 120), PARTY), "birthday": ((255, 120, 88), (255, 246, 226), PARTY[1:])}[what]
+        im = Image.new("RGB", (N, N), back); lay = Image.new("RGBA", (N * 2, N * 2), back + (0,)); d = ImageDraw.Draw(lay); big, small = self.lines(what, n)
+        for i, (x, y, v, ph, c, r) in enumerate(self.confetti[:46]):
+            yy = (y + t * v * .8) % 420 - 30; xx = x + math.sin(t * 1.2 + ph) * 14; c = bits[i % len(bits)]
+            if what in ("advent", "christmas"):
+                d.ellipse([(xx - r) * 2, (yy - r) * 2, (xx + r) * 2, (yy + r) * 2], fill=c + (150,))
+            else:
+                a = ph + t * 1.5; w = r * 1.5 * abs(math.cos(t * 3 + ph)) + .6; d.polygon([((xx + p * math.cos(a) - q * math.sin(a)) * 2, (yy + p * math.sin(a) + q * math.cos(a)) * 2) for p, q in ((-w, -r), (w, -r), (w, r), (-w, r))], fill=c + (230,))
+        lay = lay.reduce(2); im.paste(lay.convert("RGB"), (0, 0), lay.getchannel("A")); q = ease(t / .6); d = ImageDraw.Draw(im); size = 200 if len(big) <= 2 else 118 if len(big) <= 4 else 92
+        fit(d, big, 180, 164 + round(26 * (1 - q)), 600, size, 50, 310, mix(back, ink, q)); fit(d, small, 180, 262 if len(big) <= 2 else 240, 600, 26, 16, 270, mix(back, ink, ease((t - .3) / .5)))
+        return im
+
+    def draw_lights(self, t):
+        """A string of coloured lights around the edge."""
+        n = now(); what = self.what or occasion(n, self.birthday) or "advent"; big, small = self.lines(what, n)
+        if not hasattr(self, "bulbs"):
+            S = 3; im = disc((28, 32, 52), (10, 12, 22)).resize((N * S, N * S), Image.BICUBIC); d = ImageDraw.Draw(im); self.bulbs = []; k = 20
+            wire = [(180 + (163 - 5 * math.cos(a * k)) * math.sin(a), 180 - (163 - 5 * math.cos(a * k)) * math.cos(a)) for a in (i * TAU / 400 for i in range(401))]; d.line([(x * S, y * S) for x, y in wire], fill=(48, 78, 62), width=2 * S, joint="curve")
+            for i in range(k):
+                a = (i + .5) * TAU / k; self.bulbs.append((180 + 155 * math.sin(a), 180 - 155 * math.cos(a), PARTY[i % 5])); x, y = 180 + 166 * math.sin(a), 180 - 166 * math.cos(a); d.ellipse([(x - 4) * S, (y - 4) * S, (x + 4) * S, (y + 4) * S], fill=(60, 66, 76))
+            self.string = im.resize((N, N), Image.LANCZOS); g = np.mgrid[0:61, 0:61] - 30; r = np.hypot(*g); self.shine = Image.fromarray((np.exp(-(r / 13) ** 2) * 170 * np.clip((30 - r) / 8, 0, 1)).astype("uint8")); self.bulb = Image.fromarray((np.clip(8 - r, 0, 1) * 255).astype("uint8"))
+        im = self.string.copy(); mode = int(t / 4.6) % 3
+        for i, (x, y, c) in enumerate(self.bulbs):
+            f = (.5 + .5 * math.sin(t * 2 + i * 2.4)) if mode == 0 else max(0, 1 - ((i / 20 - t * .45) % 1) * 2.2) if mode == 1 else float((i + int(t * 2.4)) % 2); f = .16 + .84 * f; at = (int(x) - 30, int(y) - 30); im.paste(c, at, self.shine.point(lambda v: int(v * f))); im.paste(mix(mix(c, (10, 12, 22), .62), mix(c, (255, 255, 255), .5), f), at, self.bulb)
+        d = ImageDraw.Draw(im); q = ease(t / .7); fit(d, big, 180, 162 + round(14 * (1 - q)), 600, 116 if len(big) <= 2 else 74, 34, 236, mix((28, 32, 52), WHITE, q)); fit(d, small, 180, 226, 500, 21, 14, 230, mix((28, 32, 52), GOLD, q))
         return im
