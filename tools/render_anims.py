@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 N, BAND = 360, 12
 # id: name in the preview, position in the loop, pictures per second (fewer keep the big ones small)
-WANT = {"pixel-desk": ("Pixel desk", "02", 25), "fishbowl": ("Cat and fishbowl", "08", 15), "now-playing": ("Now playing", "09", 20), "claude-usage": ("Claude usage", "10", 25)}
+WANT = {"pixel-desk": ("Pixel desk", "02", 25), "fishbowl": ("Cat and fishbowl", "08", 15), "now-playing": ("Now playing", "09", 20)}
 GRAB = """([i, t, look]) => { frame(i, t, look); const d = document.getElementById('c').getContext('2d').getImageData(0, 0, 360, 360).data;
 let s = ''; for (let k = 0; k < d.length; k += 32768) s += String.fromCharCode(...d.subarray(k, k + 32768)); return btoa(s) }"""
 

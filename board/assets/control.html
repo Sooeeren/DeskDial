@@ -85,7 +85,7 @@ const EV=[['star','New GitHub star'],['print','Print finished'],['plane','Big or
 $('ev').append(...EV.map(([k,t])=>el('label',{className:'sw'},el('span',{textContent:t}),el('button',{type:'button',textContent:'Try it',onclick:e=>{e.preventDefault();act({action:'test',event:k});say('Look at the display')}}),el('input',{type:'checkbox',id:'e-'+k,onchange:e=>set({events:{[k]:e.target.checked}})}))));
 $('days').append(...[['christmas','Try Christmas'],['newyear','Try New Year'],['birthday','Try birthday']].map(([k,t])=>el('button',{textContent:t,onclick:()=>{act({action:'test',event:k});say('Look at the display')}})));
 const move=(i,d)=>{const a=S.settings.screens.slice();[a[i],a[i+d]]=[a[i+d],a[i]];set({screens:a},'')};
-const why={'printer':'no print running','today':'no special day','github':'loading'};
+const why={'printer':'no print running','today':'no special day','github':'loading','claude-usage':'sign in to Claude Code on the board'};
 function list(){const a=S.settings.screens,f=document.activeElement?.dataset?.k;
  $('list').replaceChildren(...a.map((r,i)=>{const t=S.titles[r.id],wait=S.ready[r.id]===false;
   const sw=el('input',{type:'checkbox',checked:r.on,onchange:e=>{r.on=e.target.checked;set({screens:a},'')}});sw.setAttribute('aria-label','Use '+t);sw.dataset.k='s'+r.id;

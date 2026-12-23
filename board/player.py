@@ -186,7 +186,7 @@ class Live:
                     cfg.update(json.load(f))
             self.title = cfg.get("title")
         if screen is None:
-            kinds = {"flights": "Flights", "weather": "Weather", "github": "GitHub", "trains": "Trains", "boardstats": "BoardStats", "clock": "Clock", "printer": "Printer", "today": "Today"}
+            kinds = {"flights": "Flights", "weather": "Weather", "github": "GitHub", "trains": "Trains", "boardstats": "BoardStats", "claudeusage": "ClaudeUsage", "clock": "Clock", "printer": "Printer", "today": "Today"}
             name = cfg.get("screen")
             if name not in kinds:
                 raise ValueError(path + ": unknown screen")
@@ -342,7 +342,7 @@ def main():
     from datetime import datetime
     from base import now
     recorded = {"pixel-desk": ("Pixel desk", {"snow": "Snowy night", "day": "Sunny morning", "rain": "Rainy autumn"}), "fishbowl": ("Cat and fishbowl", {"grey": "Grey cat", "ginger": "Ginger cat", "black": "Black cat"}),
-                "now-playing": ("Now playing", {"vinyl": "Record", "cassette": "Cassette", "equalizer": "Equalizer"}), "claude-usage": ("Claude usage", {"paper": "Paper", "dark": "Dark", "fill": "Fill level"})}
+                "now-playing": ("Now playing", {"vinyl": "Record", "cassette": "Cassette", "equalizer": "Equalizer"})}
     screens, names = {}, {}
     for f in sorted(glob.glob(os.path.join(HERE, "frames", "*"))):
         base = os.path.basename(f)
