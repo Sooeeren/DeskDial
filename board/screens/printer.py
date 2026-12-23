@@ -3,7 +3,7 @@ import hashlib, json, math, os, socket, ssl, struct, threading, time, urllib.par
 from datetime import timedelta
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from base import ASSETS, N, TAU, WHITE, clean, ease, fit, font, get, mix, now
+from base import ASSETS, N, TAU, WHITE, Styled, arc, clean, disc, ease, fit, font, get, mix, now
 
 BG, CORAL, DIM, SOFT = (11, 15, 20), (255, 134, 92), (134, 150, 162), (188, 202, 209)
 LAYERS = 150
@@ -19,7 +19,7 @@ class Bambu:
         if pin and pin != self.print:
             self.s.close(); raise PermissionError("a different device answered at this address")
         t = lambda v: struct.pack(">H", len(v)) + v
-        self.packet(0x10, t(b"MQTT") + bytes([4, 0xC2]) + struct.pack(">H", 60) + t(b"round-display") + t(b"bblp") + t(code.encode()))
+        self.packet(0x10, t(b"MQTT") + bytes([4, 0xC2]) + struct.pack(">H", 60) + t(b"deskdial") + t(b"bblp") + t(code.encode()))
         kind, body = self.read()
         if kind >> 4 != 2 or body[1]:
             self.s.close(); raise ConnectionRefusedError("the printer did not accept the access code")
@@ -62,7 +62,8 @@ class Bambu:
         return json.loads(body[o:]).get("print")
 
 
-class Printer:
+class Printer(Styled):
+    STYLES = (('vase', 'Growing vase'), ('ring', 'Big numbers'), ('blueprint', 'Blueprint'))
     def __init__(self, cfg):
         self.seconds = max(5, float(cfg.get("seconds", 15)))
         self.setup, self.again = {}, threading.Event()
@@ -161,7 +162,7 @@ class Printer:
         rgb = np.where(f < 1, c * f, c + (255 - c) * (f - 1) * 1.6)
         return Image.fromarray(np.clip(rgb, 0, 255).astype("uint8")), Image.fromarray((on * 255).astype("uint8"))
 
-    def frame(self, t):
+    def draw_vase(self, t):
         im = self.bg.copy(); d = ImageDraw.Draw(im); s = self.state
         if not s:
             im2, a = self.vase(t, 1, (70, 84, 96)); im.paste(im2, (95, 50), a)
@@ -188,4 +189,34 @@ class Printer:
         fit(d, "Paused" if s["paused"] else "Finished" if s["done"] else left or "Preparing", 180, 286, 600, 22, 16, 250)
         fit(d, s["name"], 180, 309, 400, 15, 13, 214, SOFT)
         fit(d, "layer %d of %d" % (s["layer"], s["layers"]) if s["layers"] else "nozzle %d\u00b0, bed %d\u00b0" % (s["nozzle"], s["bed"]), 180, 329, 400, 13, 12, 160, DIM)
+        return im
+
+    def words(self, s):
+        h, m = divmod(int(round(s["left"])), 60)
+        return "Paused" if s["paused"] else "Finished" if s["done"] else ("%d h %d min left" % (h, m) if h else "%d min left" % m) if s["left"] else "Preparing"
+
+    def draw_ring(self, t):
+        """Only the numbers, as large as they fit."""
+        s = self.state
+        if not s:
+            return self.draw_vase(t)
+        part = s["part"] * ease(t / 1.4); col = s["color"] if max(s["color"]) > 70 else (150, 160, 170); im = disc(mix((11, 15, 20), col, .2)); arc(im, 162, 20, 0, 360, (32, 40, 48)); arc(im, 162, 20, 0, 360 * part, col); d = ImageDraw.Draw(im)
+        a = "%d" % round(part * 100); f, u = font(600, 112), font(500, 38); w = d.textlength(a, font=f); x = 180 - (w + 34) / 2; d.text((x, 192), a, font=f, fill=WHITE, anchor="ls"); d.text((x + w + 5, 192), "%", font=u, fill=SOFT, anchor="ls")
+        fit(d, self.words(s), 180, 224, 600, 24, 16, 240); fit(d, s["name"], 180, 253, 400, 16, 13, 214, SOFT); fit(d, "layer %d of %d" % (s["layer"], s["layers"]) if s["layers"] else "nozzle %d\u00b0" % s["nozzle"], 180, 96, 500, 16, 13, 180, SOFT)
+        return im
+
+    def draw_blueprint(self, t):
+        """A technical drawing that is inked in as the print grows."""
+        s = self.state
+        if not s:
+            return self.draw_vase(t)
+        if not hasattr(self, "paper"):
+            S = 2; im = disc((28, 92, 158), (15, 58, 112), size=230).resize((N * S, N * S)); d = ImageDraw.Draw(im)
+            for k in range(0, 361, 12):
+                c = (52, 112, 174) if k % 60 == 0 else (30, 88, 150); d.line([(k * S, 0), (k * S, N * S)], fill=c); d.line([(0, k * S), (N * S, k * S)], fill=c)
+            self.paper = im.resize((N, N), Image.LANCZOS)
+        im = self.paper.copy(); d = ImageDraw.Draw(im); part = s["part"]; k = part * LAYERS * ease(t / 1.6); fo, fs, bo, _ = self.maps[int(t * 4) % 20]; solid = fo < 255; line = solid & (fo % 10 == 0); edge = solid ^ (np.roll(solid, 1, 0) & np.roll(solid, -1, 0) & np.roll(solid, 1, 1) & np.roll(solid, -1, 1) & solid)
+        a = np.where(solid & (fo <= k), 46, 0) + np.where(line, np.where(fo <= k, 200, 46), 0) + np.where(edge, np.where(fo <= k, 209, 90), 0); m = Image.fromarray(np.minimum(255, a).astype("uint8")).resize((408, 408), Image.BICUBIC).filter(ImageFilter.GaussianBlur(1)).reduce(2); im.paste((235, 246, 255), (78, 70), m)
+        top, bot = 104, 262; y = bot - (bot - top) * part * ease(t / 1.6); ink, warm = (214, 232, 248), (255, 208, 120); d.line([(276, top), (276, bot)], fill=ink); d.line([(270, top), (282, top)], fill=ink); d.line([(270, bot), (282, bot)], fill=ink); d.line([(112, y), (288, y)], fill=warm, width=2); d.polygon([(288, y), (296, y - 5), (296, y + 5)], fill=warm)
+        d.text((300, y), "%d%%" % round(part * 100), font=font(600, 20), fill=warm, anchor="lm"); fit(d, s["name"], 180, 46, 600, 18, 13, 220, WHITE); fit(d, "layer %d / %d" % (s["layer"], s["layers"]) if s["layers"] else "in progress", 180, 70, 400, 14, 12, 200, ink); fit(d, self.words(s), 180, 292, 600, 23, 16, 240, WHITE); fit(d, "nozzle %d\u00b0, bed %d\u00b0" % (s["nozzle"], s["bed"]), 180, 318, 400, 14, 12, 180, ink)
         return im
