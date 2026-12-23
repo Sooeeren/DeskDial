@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Plays the screens in frames/ on a 360x360 GC9B72 panel, in name order, forever.
 
-.anim files are recorded animations, .live files are settings for screens drawn live.
-Order, on and off, night mode and the rest are set on the control page (control.py), port 8080.
+.live files are settings for screens drawn live, .anim files are recorded animations. A recorded screen can come in
+several styles: 02-pixel-desk@snow.anim, 02-pixel-desk@day.anim. A .live file in my/ overrides single values.
+Order, styles, night mode and the rest are set on the control page (control.py), port 8080.
 
 Radxa Cubie A5E pins: SCL=36 SDA=40 CS=12 (hardware SPI1), DC=23 RST=24.
 Needs the spi1-spidev overlay and the gpio and spidev groups, no root.
@@ -54,6 +55,20 @@ class Anim:
             dirty[i] = (min(d[0], x0), max(d[1], x1)) if d else (x0, x1)
 
 
+class Recorded:
+    """One recorded screen in all its styles."""
+    def __init__(self, name):
+        self.title, self.names, self.films, self.style = name[0], name[1], {}, None
+
+    @property
+    def styles(self):
+        return [(i, self.names.get(i, i.replace("-", " ").capitalize())) for i in self.names if i in self.films] + [(i, i.replace("-", " ").capitalize()) for i in self.films if i not in self.names]
+
+    @property
+    def film(self):
+        return self.films.get(self.style) or self.films[self.styles[0][0]]
+
+
 def rects(dirty):
     """Join neighbouring bands when that costs little extra data."""
     out = []
@@ -90,7 +105,7 @@ class Panel:
         chip = os.open("/dev/gpiochip1", os.O_RDWR | os.O_CLOEXEC)
         req = bytearray(592)                                    # struct gpio_v2_line_request
         struct.pack_into("2I", req, 0, 44, 43)
-        req[256:269] = b"round-display"
+        req[256:264] = b"deskdial"
         struct.pack_into("=QI", req, 288, 1 << 3, 1)            # outputs
         struct.pack_into("=IIQQ", req, 320, 2, 0, 3, 3)         # both start high
         struct.pack_into("I", req, 560, 2)
@@ -149,13 +164,17 @@ class Live:
     def __init__(self, path=None, screen=None):
         import numpy as np
         self.np = np
-        cfg = {}
+        cfg, self.title = {}, None
         if path:
             with open(path) as f:
                 cfg = json.load(f)
-        self.title = cfg.get("title")
+            own = os.path.join(HERE, "my", os.path.basename(path))
+            if os.path.exists(own):
+                with open(own) as f:
+                    cfg.update(json.load(f))
+            self.title = cfg.get("title")
         if screen is None:
-            kinds = {"nixie": "Nixie", "flights": "Flights", "weather": "Weather", "watch": "Watch", "github": "GitHub", "trains": "Trains", "pcstats": "PcStats", "clock": "Clock", "printer": "Printer", "today": "Today"}
+            kinds = {"flights": "Flights", "weather": "Weather", "github": "GitHub", "trains": "Trains", "boardstats": "BoardStats", "clock": "Clock", "printer": "Printer", "today": "Today"}
             name = cfg.get("screen")
             if name not in kinds:
                 raise ValueError(path + ": unknown screen")
@@ -196,19 +215,20 @@ class Live:
         fb[:] = a.tobytes()
 
 
-def play_anim(a, fb, panel, stop=lambda: False):
+def play_anim(a, fb, panel, stop=lambda: False, fps=lambda: 25):
     t0 = time.monotonic()
     shown = sent = k = 0
     while k < a.n and not stop():
         # when late, patch the missed frames too and send them as one
-        want = min(a.n - 1, max(k, int((time.monotonic() - t0) * a.fps)))
+        last = time.monotonic()
+        want = min(a.n - 1, max(k, int((last - t0) * a.fps)))
         dirty = [None] * BANDS
         while k <= want:
             a.apply(k, fb, dirty)
             k += 1
         sent += panel.show(fb, dirty)
         shown += 1
-        wait = t0 + k / a.fps - time.monotonic()
+        wait = max(t0 + k / a.fps, last + 1 / fps()) - time.monotonic()
         if wait > 0:
             time.sleep(wait)
     return shown, sent
@@ -225,7 +245,7 @@ class NoPanel:
 sender = concurrent.futures.ThreadPoolExecutor(1)
 
 
-def play_live(a, fb, panel, stop=lambda: False):
+def play_live(a, fb, panel, stop=lambda: False, fps=lambda: 25):
     """Draw the next frame while the last one is still on its way to the panel."""
     a.s.prepare(a.seconds)
     t0 = time.monotonic()
@@ -241,7 +261,7 @@ def play_live(a, fb, panel, stop=lambda: False):
         shown += 1
         if t >= a.seconds or stop():
             return shown, sent + job.result()
-        wait = t + 1 / a.fps - (time.monotonic() - t0)
+        wait = t + 1 / min(a.fps, fps()) - (time.monotonic() - t0)
         if wait > 0:
             time.sleep(wait)
 
@@ -261,7 +281,7 @@ def play_night(clock, live, fb, panel, control):
 
 
 def main():
-    args = argparse.ArgumentParser(description="Plays the screens on the round display.")
+    args = argparse.ArgumentParser(description="DeskDial: plays the screens on a round display.")
     args.add_argument("--simulate", action="store_true", help="run without a display and show it on the control page only")
     args = args.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
@@ -270,18 +290,21 @@ def main():
     from today import Today
     from datetime import datetime
     from base import now
-    titles = {"pixel-desk": "Pixel desk", "now-playing": "Now playing", "claude-usage": "Claude usage", "fishbowl": "Cat and fishbowl"}
+    recorded = {"pixel-desk": ("Pixel desk", {"snow": "Snowy night", "day": "Sunny morning", "rain": "Rainy autumn"}), "fishbowl": ("Cat and fishbowl", {"grey": "Grey cat", "ginger": "Ginger cat", "black": "Black cat"}),
+                "now-playing": ("Now playing", {"vinyl": "Record", "cassette": "Cassette", "equalizer": "Equalizer"}), "claude-usage": ("Claude usage", {"paper": "Paper", "dark": "Dark", "fill": "Fill level"})}
     screens, names = {}, {}
     for f in sorted(glob.glob(os.path.join(HERE, "frames", "*"))):
         base = os.path.basename(f)
-        ident = base.split(".")[0].split("-", 1)[-1]
+        ident, _, style = base.rsplit(".", 1)[0].split("-", 1)[-1].partition("@")
         try:
             if f.endswith(".anim"):
-                a = Anim(f)
-                names[ident] = (titles.get(ident, ident.replace("-", " ").capitalize()), max(5, round(a.n / a.fps)), False)
+                film = Anim(f)
+                a = screens.get(ident) or Recorded(recorded.get(ident, (ident.replace("-", " ").capitalize(), {})))
+                a.films[style or "standard"] = film
+                names[ident] = (a.title, max(5, round(film.n / film.fps)), False, a.styles if len(a.films) > 1 else [])
             elif f.endswith(".live"):
                 a = Live(f)
-                names[ident] = (a.title or ident.replace("-", " ").capitalize(), max(5, round(a.seconds)), True)
+                names[ident] = (a.title or ident.replace("-", " ").capitalize(), max(5, round(a.seconds)), True, list(getattr(a.s, "STYLES", ())))
             else:
                 continue
             screens[ident] = a
@@ -294,10 +317,23 @@ def main():
     control.info = {i: a.s for i, a in screens.items() if isinstance(a, Live)}
     printer, today = of("printer"), of("today")
 
+    def dress(ident, step=0):
+        """Put on the style from the settings; "mix" moves on to the next one each time."""
+        want = next((r.get("style") for r in control.settings["screens"] if r["id"] == ident), None)
+        ids = [i for i, _ in names[ident][3]]
+        if want == "mix" and ids:
+            turn[ident] = turn.get(ident, -1) + step
+            want = ids[turn[ident] % len(ids)]
+        a = screens[ident]
+        (a.s if isinstance(a, Live) else a).style = want
+    turn = {}
+
     def changed():
         s = control.settings
         for r in s["screens"]:
             a = screens[r["id"]]
+            if r["id"] != control.current:
+                dress(r["id"])
             if isinstance(a, Live):
                 a.seconds = a.s.seconds = float(r["seconds"])
         Today.birthday, Today.person = s["birthday"], s["name"]
@@ -340,9 +376,11 @@ def main():
     seen, last, party = set(), None, None
 
     def play(ident, a, stop):
+        dress(ident, 1)
         control.current = ident
+        a = a if isinstance(a, Live) else a.film
         t0 = time.monotonic()
-        shown, sent = (play_live if isinstance(a, Live) else play_anim)(a, fb, panel, stop)
+        shown, sent = (play_live if isinstance(a, Live) else play_anim)(a, fb, panel, stop, lambda: control.settings["fps"])
         if ident not in seen:
             seen.add(ident)
             print("%s: %.1f fps, %.1f MB" % (ident, shown / (time.monotonic() - t0), sent / 1e6), flush=True)
@@ -378,7 +416,7 @@ def main():
             stage.start(m) if m.kind != "today" else setattr(stage, "m", m)
             moment.seconds = stage.seconds = m.seconds
             control.current = "moment"
-            play_live(moment, fb, panel, lambda: bool(control.goto or control.skip))
+            play_live(moment, fb, panel, lambda: bool(control.goto or control.skip), lambda: control.settings["fps"])
             continue
         if control.night():
             control.current = "night"

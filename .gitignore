@@ -4,6 +4,9 @@ __pycache__/
 # installed on the board by install.sh
 board/lib/
 
+# your own settings and map, see docs/screens.md
+board/my/
+
 # made by the player: your settings (with the printer's access code) and what it remembers
 board/settings.json
 board/state.json

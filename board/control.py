@@ -10,11 +10,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import numpy as np
 from PIL import Image
 from base import ASSETS, HERE, now
+from boardstats import temperature
 from today import occasion
 
 PORT = 8080
 DEFAULT = {"screens": [], "night": {"on": True, "from": "23:00", "to": "07:00", "level": 35}, "events": {"star": True, "print": True, "plane": True},
-           "special": True, "birthday": "", "name": "", "printer": {"kind": "bambu", "host": "", "serial": "", "code": ""}}
+           "special": True, "fps": 25, "birthday": "", "name": "", "printer": {"kind": "bambu", "host": "", "serial": "", "code": ""}}
 TIME, DAY = re.compile(r"([01]\d|2[0-3]):[0-5]\d$"), re.compile(r"(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
 
 
@@ -51,10 +52,12 @@ class Control:
             rows, seen = [], set()
             for r in new["screens"]:
                 if isinstance(r, dict) and r.get("id") in self.names and r["id"] not in seen:
-                    seen.add(r["id"]); rows.append({"id": r["id"], "on": bool(r.get("on", True)), "seconds": min(300, max(5, int(r.get("seconds") or 15)))})
+                    seen.add(r["id"]); rows.append({"id": r["id"], "on": bool(r.get("on", True)), "seconds": min(300, max(5, int(r.get("seconds") or 15))), "style": self.style(r["id"], r.get("style"))})
             s["screens"] = rows
         have = {r["id"] for r in s["screens"]}
-        s["screens"] += [{"id": i, "on": True, "seconds": self.names[i][1]} for i in self.names if i not in have]
+        s["screens"] += [{"id": i, "on": True, "seconds": self.names[i][1], "style": self.style(i)} for i in self.names if i not in have]
+        if new.get("fps") in (10, 15, 25):
+            s["fps"] = new["fps"]
         n = new.get("night") or {}
         if "on" in n:
             s["night"]["on"] = bool(n["on"])
@@ -90,6 +93,11 @@ class Control:
             save(self.file, s)
         self.on_change()
 
+    def style(self, ident, want=None):
+        """The wanted style if there is one like that, or else the first."""
+        ids = [i for i, _ in self.names[ident][3]]
+        return want if want in ids or want == "mix" and ids else ids[0] if ids else ""
+
     def remember(self, **k):
         self.state.update(k); save(self.memo, self.state)
 
@@ -114,13 +122,9 @@ class Control:
     def public(self):
         s = copy.deepcopy(self.settings); s["printer"]["has_code"] = bool(s["printer"].pop("code"))
         ready = lambda o: getattr(o, "ready", lambda: True)()
-        try:
-            with open("/sys/class/thermal/thermal_zone0/temp") as f:
-                heat = round(int(f.read()) / 1000)
-        except (OSError, ValueError):
-            heat = None
+        heat = temperature()
         return {"settings": s, "titles": {i: n[0] for i, n in self.names.items()}, "timed": {i: n[2] for i, n in self.names.items()}, "ready": {i: bool(ready(o)) for i, o in self.info.items()},
-                "current": self.current, "hold": self.hold, "night": self.night(), "printer": getattr(self.info.get("printer"), "note", ""), "heat": heat, "time": now().strftime("%H:%M")}
+                "current": self.current, "hold": self.hold, "night": self.night(), "printer": getattr(self.info.get("printer"), "note", ""), "heat": heat and round(heat), "styles": {i: n[3] for i, n in self.names.items()}, "time": now().strftime("%H:%M")}
 
     def picture(self):
         a = np.frombuffer(bytes(self.fb), ">u2").reshape(360, 360).astype("uint16")
