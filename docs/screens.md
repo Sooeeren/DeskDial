@@ -19,6 +19,12 @@ Styles, order, on and off, seconds per screen, night mode, moments, birthday and
 
 The last two are pure decoration for now and not connected to anything. "All, in turn" on the control page shows the next style each time a screen comes up.
 
+## Transitions
+
+Iris, fade, slide, clock hand, big wheel, water drop, flip board, dots and pixels. Pick one on the control page under Movement, let them take turns, or turn them off. The night clock always fades in.
+
+To add one, write a function in [`transitions.py`](../board/transitions.py) that mixes the old and the new picture, and list it in `STYLES`.
+
 ## Your own place
 
 Put your values into files with the same name in `board/my/`. Git ignores that folder, so updates never overwrite it. Only write what is different:

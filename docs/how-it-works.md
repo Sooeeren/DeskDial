@@ -28,6 +28,8 @@ flowchart LR
 
 **Styles.** A live screen lists its looks in `STYLES` and has one `draw_<id>` function for each. The control page offers whatever it finds there.
 
+**Transitions.** When a screen opens, the player takes the picture that is on now and the first picture of the new screen, and lets a function in [`transitions.py`](../board/transitions.py) mix them for less than a second. The recordings were made with an iris at both ends, so the player skips their first and last third of a second.
+
 **Fewer pictures, less heat.** The control page can lower the limit from 25 to 15 or 10 pictures per second. The animations keep their speed. On my board, 10 instead of 25 pictures saved about 2 °C, because most of the heat is there even when nothing is drawn.
 
 ## Moments, night and special days

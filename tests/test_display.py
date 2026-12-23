@@ -1,10 +1,11 @@
 """Run with: python -m unittest discover tests     (needs numpy and Pillow, no display and no internet)"""
 import glob, json, os, sys, tempfile, time, unittest
 from datetime import datetime
+import numpy as np
 
 BOARD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "board")
 sys.path[:0] = [BOARD, os.path.join(BOARD, "screens")]
-import player, control, today, clock, printer, boardstats, github, trains, weather, flights, base, moments  # noqa: E402
+import player, control, today, clock, printer, boardstats, github, trains, weather, flights, base, moments, transitions  # noqa: E402
 
 NAMES = {"clock": ("Clock", 20, True, [("day", "Day ring"), ("stack", "Big digits")]), "fishbowl": ("Cat", 16, False, []), "today": ("Special days", 14, True, [("scene", "Scenes")])}
 
@@ -32,6 +33,7 @@ class Settings(unittest.TestCase):
         pick = lambda s: [self.c.merge({"screens": [{"id": "clock", "style": s}]}), self.c.settings["screens"][0]["style"]][1]
         self.assertEqual([pick("stack"), pick("mix"), pick("../x"), pick(None)], ["stack", "mix", "day", "day"])
         self.c.merge({"fps": 10}); self.c.merge({"fps": 9999}); self.assertEqual(self.c.settings["fps"], 10)
+        self.c.merge({"change": "wheel"}); self.c.merge({"change": "../x"}); self.assertEqual(self.c.settings["change"], "wheel")
 
     def test_access_code_never_leaves_the_board(self):
         self.c.merge({"printer": {"host": "10.0.0.5", "serial": "ABC", "code": "secret99"}})
@@ -73,6 +75,17 @@ class Pictures(unittest.TestCase):
             self.assertEqual(d.frame(3, what).size, (360, 360))
         for kind in ("star", "print", "plane"):
             stage.start(moments.Moment(kind, "Title", "line", "small")); self.check(stage, 0, 2)
+
+    def test_transitions(self):
+        a, b = np.random.RandomState(1).randint(0, 65536, (2, 360, 360)).astype("uint16")
+        for name, (_, step, seconds) in transitions.STYLES.items():
+            old, new = a.copy(), b.copy()
+            for p in (0, .001, .25, .5, .75, .999):
+                c = step(a, b, p); self.assertEqual((c.shape, c.dtype), ((360, 360), a.dtype), name)
+                c[transitions.OUT] = 0
+            self.assertTrue((a == old).all() and (b == new).all(), name + " must not draw on its input")
+            fb = bytearray(old.astype(">u2").tobytes()); player.change(name, b, fb, player.NoPanel()); self.assertEqual(fb, b.astype(">u2").tobytes(), name)
+        fb = bytearray(360 * 360 * 2); player.change("none", b, fb, player.NoPanel()); self.assertEqual(fb, b.astype(">u2").tobytes())
 
     def test_your_own_files_come_first(self):
         with tempfile.TemporaryDirectory() as d:

@@ -6,7 +6,8 @@ Twelve animated screens for a 2.1" round display on a Radxa Cubie A5E, each in t
 
 - **Live data** without any API key: weather, planes, trains, GitHub, your 3D printer and the board itself.
 - **37 styles.** Pick one per screen, or let a screen go through all of its styles.
-- **A control page** in the browser to pick styles, reorder screens, switch them on and off, or jump to one.
+- **Nine transitions.** A clock hand sweeps in the next screen, both sit on a big wheel, a water drop spreads, and more.
+- **A control page** in the browser to pick styles and transitions, reorder screens, switch them on and off, or jump to one.
 - **Moments** that interrupt the loop: a new GitHub star, a finished print, an A380 overhead.
 - **Night mode** with a dim clock, and special screens for Christmas, New Year and your birthday.
 - **Up to 25 frames per second**, in plain Python with numpy and Pillow.
@@ -70,6 +71,7 @@ board/            everything that runs on the Radxa
   player.py       plays the screens and talks to the display
   control.py      settings and control page
   moments.py      animations that interrupt the loop
+  transitions.py  how one screen gives way to the next
   screens/        one file per live screen
   frames/         the playlist: settings (.live) and recordings (.anim)
   assets/         fonts, map, control page
