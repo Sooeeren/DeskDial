@@ -1,0 +1,23 @@
+"""GC9B72 360x360 vendor init table.
+
+Register values from VIEWE's esp_lcd_gc9b72 1.0.0 (Apache-2.0, (c) Espressif Systems, (c) VIEWE):
+https://github.com/VIEWESMART/Viewe-esp32-components/tree/main/display/esp_lcd_gc9b72
+Format: command, data bytes, delay in ms. MADCTL (36h) and COLMOD (3Ah) go before it, display-on (29h) after.
+"""
+_T = """
+FE;EF;80 19;82 09;83 03;88 00;89 38;8A 40;8B 0A;8C 00
+81 FF;84 FF;85 FF;86 FF;87 FF;8E FF;8F FF;98 3E;99 3E;7D 72
+70 02030306030309070903;90 06060101;93 02FF00;CB 02;FB 0000;F6 C0
+6C 00002200CC0458;AA 0B00;EC 07;F9 40;EB 0167;74 016000000000;B5 141414
+6E 0B0B09091313111116150104000D1D00001D0D0004081516121214140A0A0C0C
+60 381C1356;61 F80A1356;62 F80B1356;63 381C1356
+64 382072F81356;65 781A700B5613;66 382472FC1356
+68 B3080E080E0A0A;69 B3080E080E0A0A;6A 0000
+7C B629;AC 40;C3 1A;C4 24;C9 2F
+F0 111708060538;F1 4D72722D348F;F2 111708060538;F3 4D72722D348F
+B4 0A;35 00;FE;EE;11  120;2A 00000167 10;2B 00000167 10
+"""
+INIT = []
+for _e in _T.strip().replace("\n", ";").split(";"):
+    _p = _e.split(" ") + ["", ""]
+    INIT.append((int(_p[0], 16), bytes.fromhex(_p[1]), int(_p[2] or 0)))
