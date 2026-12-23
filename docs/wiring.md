@@ -38,6 +38,6 @@ DC and RST can be any free GPIO. If you use others, change the two line numbers 
 | Noise, stripes or wrong colours | shorter wires, or a lower speed: set `SPI_HZ=25000000` in the service, see below |
 | Works for a while, then freezes | a loose wire, or too little power |
 
-Change the speed with `sudo systemctl edit --full round-display`, then `sudo systemctl restart round-display`.
+Change the speed with `sudo systemctl edit --full deskdial`, then `sudo systemctl restart deskdial`.
 
 The board gets warm when it draws all day: mine reads about 83 °C. A heatsink helps, a case needs air holes, and night mode lets it cool down.

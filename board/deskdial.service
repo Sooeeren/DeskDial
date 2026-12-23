@@ -1,6 +1,6 @@
 # install.sh fills in @USER@ and @DIR@
 [Unit]
-Description=Animations on the round 360x360 display
+Description=DeskDial, animated screens on a round display
 StartLimitIntervalSec=0
 
 [Service]
