@@ -4,9 +4,9 @@ from datetime import datetime
 
 BOARD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "board")
 sys.path[:0] = [BOARD, os.path.join(BOARD, "screens")]
-import player, control, today, clock, printer, pcstats, moments  # noqa: E402
+import player, control, today, clock, printer, boardstats, github, trains, weather, flights, base, moments  # noqa: E402
 
-NAMES = {"clock": ("Clock", 20, True), "fishbowl": ("Cat", 16, False), "today": ("Special days", 14, True)}
+NAMES = {"clock": ("Clock", 20, True, [("day", "Day ring"), ("stack", "Big digits")]), "fishbowl": ("Cat", 16, False, []), "today": ("Special days", 14, True, [("scene", "Scenes")])}
 
 
 class Settings(unittest.TestCase):
@@ -28,6 +28,11 @@ class Settings(unittest.TestCase):
         s = self.c.settings
         self.assertEqual((s["night"]["from"], s["night"]["to"], s["birthday"], s["printer"]["host"]), ("23:00", "08:30", "", ""))
 
+    def test_styles_are_checked(self):
+        pick = lambda s: [self.c.merge({"screens": [{"id": "clock", "style": s}]}), self.c.settings["screens"][0]["style"]][1]
+        self.assertEqual([pick("stack"), pick("mix"), pick("../x"), pick(None)], ["stack", "mix", "day", "day"])
+        self.c.merge({"fps": 10}); self.c.merge({"fps": 9999}); self.assertEqual(self.c.settings["fps"], 10)
+
     def test_access_code_never_leaves_the_board(self):
         self.c.merge({"printer": {"host": "10.0.0.5", "serial": "ABC", "code": "secret99"}})
         self.assertNotIn("secret99", json.dumps(self.c.public())); self.assertTrue(self.c.public()["settings"]["printer"]["has_code"])
@@ -46,8 +51,8 @@ class Days(unittest.TestCase):
             self.assertEqual(today.occasion(datetime(2026, m, d), "05-14"), want)
 
     def test_sun(self):
-        self.assertAlmostEqual(clock.elevation(datetime(2026, 6, 21, 13, 5), 48.306, 14.286), 65.1, delta=.4)
-        self.assertLess(clock.elevation(datetime(2026, 12, 21, 0, 0), 48.306, 14.286), -50)
+        self.assertAlmostEqual(clock.elevation(datetime(2026, 6, 21, 13, 5), 48.208, 16.372), 65.1, delta=.4)
+        self.assertLess(clock.elevation(datetime(2026, 12, 21, 0, 0), 48.208, 16.372), -50)
 
 
 class Pictures(unittest.TestCase):
@@ -59,12 +64,23 @@ class Pictures(unittest.TestCase):
         self.check(clock.Clock({}), 0, 1, 3)
         p = printer.Printer({}); self.check(p, 1); self.assertFalse(p.ready())
         p.update(name="Test", part=.4, left=30, layer=10, layers=25, nozzle=220, bed=60, busy=True, paused=False, done=False, color=(200, 60, 60)); self.check(p, 0, 2); self.assertTrue(p.ready())
-        s = pcstats.PcStats({}); s.data = dict(cores=[50] * 12, cpu=50, gpu=20, temp=60, ram=40, watt=90, gpu_ok=True); s.stamp = time.monotonic(); self.check(s, 0, .5)
+        s = boardstats.BoardStats({}); s.data = dict(cores=[50] * 8, cpu=50, temp=60, ram=40, ghz=1.4, up=9999); s.stamp = time.monotonic()
+        for screen in (clock.Clock({}), p, s, weather.Weather({"skyline": "vienna", "lat": 48.2, "lon": 16.4})):
+            for screen.style, _ in screen.STYLES:
+                self.check(screen, 0, .5, 2)
         d = today.Today({}); stage = moments.Stage(d, p)
         for what in ("advent", "christmas", "eve", "newyear", "birthday"):
             self.assertEqual(d.frame(3, what).size, (360, 360))
         for kind in ("star", "print", "plane"):
             stage.start(moments.Moment(kind, "Title", "line", "small")); self.check(stage, 0, 2)
+
+    def test_your_own_files_come_first(self):
+        with tempfile.TemporaryDirectory() as d:
+            old, base.MY = base.MY, d; open(os.path.join(d, "map.png"), "w").close()
+            try:
+                self.assertEqual(base.mine("map.png"), os.path.join(d, "map.png")); self.assertEqual(base.mine("map.json"), os.path.join(base.ASSETS, "map.json"))
+            finally:
+                base.MY = old
 
     def test_finished_print_is_announced_once(self):
         p, seen = printer.Printer({}), []; p.on_finish = seen.append
@@ -76,7 +92,7 @@ class Pictures(unittest.TestCase):
         files = glob.glob(os.path.join(BOARD, "frames", "*.anim")); self.assertTrue(files)
         for f in files:
             a, fb = player.Anim(f), bytearray(360 * 360 * 2); dirty = [None] * player.BANDS
-            for k in range(0, 5):
+            for k in range(0, min(5, a.n)):
                 a.apply(k, fb, dirty)
             self.assertTrue(any(fb)); self.assertEqual(player.rects(dirty)[0][:2], (0, 360)); a.apply(a.n - 1, fb, dirty)
 
