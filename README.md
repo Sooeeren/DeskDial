@@ -1,22 +1,25 @@
-# Round Display
+# DeskDial
 
-Twelve animated screens for a 2.1" round display on a Radxa Cubie A5E: a clock, live weather, the planes above your house, the next train, your GitHub year, a running 3D print, and a cat that has found a goldfish.
+Twelve animated screens for a 2.1" round display on a Radxa Cubie A5E, each in three or four styles: a clock, live weather, the planes above your house, the next train, your GitHub year, a running 3D print, and a cat that has found a goldfish.
 
 ![All twelve screens, animated](docs/images/screens.gif)
 
-- **Live data** without any API key: weather, planes, trains, GitHub, your PC and your 3D printer.
-- **A control page** in the browser to reorder screens, switch them on and off, or jump to one.
+- **Live data** without any API key: weather, planes, trains, GitHub, your 3D printer and the board itself.
+- **37 styles.** Pick one per screen, or let a screen go through all of its styles.
+- **A control page** in the browser to pick styles, reorder screens, switch them on and off, or jump to one.
 - **Moments** that interrupt the loop: a new GitHub star, a finished print, an A380 overhead.
 - **Night mode** with a dim clock, and special screens for Christmas, New Year and your birthday.
 - **Up to 25 frames per second**, in plain Python with numpy and Pillow.
+
+![Every screen in every style](docs/images/styles.png)
 
 ## Try it without the hardware
 
 You need Python 3.9 to 3.13. Tested on Linux; macOS and Windows should work too.
 
 ```
-git clone https://github.com/Sooeeren/round-display.git
-cd round-display
+git clone https://github.com/Sooeeren/DeskDial.git
+cd DeskDial
 pip install -r board/requirements.txt
 python board/player.py --simulate
 ```
@@ -43,8 +46,8 @@ If your module has a backlight pin, it needs 3.3 V as well. Check your module's 
 
 ```
 sudo apt install git python3-pip
-git clone https://github.com/Sooeeren/round-display.git
-cd round-display/board
+git clone https://github.com/Sooeeren/DeskDial.git
+cd DeskDial/board
 sudo ./install.sh
 ```
 
@@ -54,7 +57,7 @@ The script installs numpy and Pillow into the project folder, turns on the SPI p
 
 ## Make it yours
 
-The screens are set up for Linz, Austria, and my GitHub account. Change the small files in `board/frames/`: your GitHub name, your place, your station. [Screens and settings](docs/screens.md) explains each one, how to draw a map of your own area, and how to add a screen.
+The screens are set up for Vienna, Austria, and my GitHub account. Put your own GitHub name, place and station into small files in `board/my/`, which updates never touch. [Screens and settings](docs/screens.md) explains each one, how to draw a map of your own area, and how to add a screen.
 
 ![Control page](docs/images/control-page.png)
 
@@ -70,8 +73,8 @@ board/            everything that runs on the Radxa
   screens/        one file per live screen
   frames/         the playlist: settings (.live) and recordings (.anim)
   assets/         fonts, map, control page
+  my/             your own settings and map, ignored by git
   install.sh      setup and removal
-pc/               sends the load of your PC to the display
 preview/          all screens as a web page, and the source of the recorded ones
 tools/            map, vase and recording tools
 tests/            python -m unittest discover tests
@@ -85,7 +88,7 @@ Curious about the details? [How it works](docs/how-it-works.md).
 - "Now playing" and "Claude usage" are recordings with made-up content. They are not connected to anything yet.
 - The Bambu Lab connection has only been tested with a simulated printer so far.
 - Train times come from the ÖBB departure board, which is not an official API.
-- The board gets warm when it draws all day, mine reads about 83 °C. Plan for a heatsink and air holes in a case.
+- The board runs warm. With a passive heatsink mine settles at about 66 °C doing nothing and 71 °C while drawing 25 pictures per second. Drawing only 10 saves 2 °C, so leave air holes in a case and move some air if you want it cooler.
 
 ## Credits
 
