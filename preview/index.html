@@ -22,6 +22,7 @@ p{margin:0 0 18px;max-width:46ch}
 button{font:inherit;font-weight:600;font-size:16px;color:var(--ink);border:0;cursor:pointer}
 button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 #styles{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;min-height:44px}#styles button{min-height:44px;padding:8px 16px;border-radius:22px;background:#fff}#styles [aria-pressed=true]{background:var(--ink);color:#fff}
+#row2{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}#row2 label{font-weight:600}#row2 select{font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:#fff;border:0;border-radius:22px;min-height:44px;padding:8px 14px}#row2 select:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 #thumbs{max-width:440px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 10px;margin:0 0 22px}
 #thumbs button{background:none;padding:0;border-radius:16px;font-size:14px;line-height:1.2;display:grid;gap:7px;align-content:start}
 #thumbs canvas{border:4px solid #15121f}
@@ -38,9 +39,10 @@ small{display:block;margin-top:16px;font-size:14px}
 <div class="dev" id="dev"><canvas id="c" width="360" height="360" role="img" aria-label="Display preview"></canvas></div>
 <div class="side">
 <h1>DeskDial</h1>
-<p>Twelve little screens for a round display. Pick one, then try its styles.</p>
+<p>Twelve little screens for a round display. Pick one, try its styles, and choose how one gives way to the next.</p>
 <div id="styles" role="group" aria-label="Style"></div>
 <div id="thumbs"></div>
+<div id="row2"><label for="change">Transition</label><select id="change"></select></div>
 <div class="row"><button id="play">Pause</button><button id="all" aria-pressed="true">Play all</button><button id="size" aria-pressed="false">Real pixels</button></div>
 <small>Drawn at 360 × 360 pixels. The numbers here are samples; the display shows live ones. Weather: Open-Meteo. Trains: ÖBB. Map: © OpenStreetMap contributors, terrain from Copernicus and SRTM.</small>
 </div>
@@ -152,7 +154,7 @@ function usage(t){fill('#f6f1e7');const A=-T/4,k=ease(t/1.8),s=.64*k,w=.37*ease(
 // these are drawn live on the display itself, so the preview shows recordings
 const film=src=>{const v=document.createElement('video');Object.assign(v,{src,muted:true,loop:true,playsInline:true,preload:'auto'});v.onseeked=v.onloadeddata=()=>{if(!on)show()};return v};
 const FILMS={};
-const reel=n=>t=>{const v=FILMS[n]||(FILMS[n]=film('media/'+n+'.webm'));fill('#1c2c36');if(g===main){if(on&&v.paused)v.play().catch(()=>{});const d=Math.abs(v.currentTime-t),L=v.duration||1;if(Math.min(d,L-d)>.4&&!v.seeking&&v.readyState>0)v.currentTime=Math.min(t,L-.05)}if(v.readyState>1)g.drawImage(v,0,0,360,360)};
+const reel=n=>t=>{const v=FILMS[n]||(FILMS[n]=film('media/'+n+'.webm'));fill('#1c2c36');if(g===main||g===bg){if(on&&v.paused)v.play().catch(()=>{});const d=Math.abs(v.currentTime-t),L=v.duration||1;if(Math.min(d,L-d)>.4&&!v.seeking&&v.readyState>0)v.currentTime=Math.min(t,L-.05)}if(v.readyState>1)g.drawImage(v,0,0,360,360)};
 function record(t){fill('#1a1420');for(let r=0;r<11;r++)arc(92+r*6.4,1.2,0,T,'#3a2f45');
  g.save();g.translate(180,180);g.rotate(t*T/4);g.globalAlpha=.1;for(const a of[0,Math.PI]){g.fillStyle='#fff';g.beginPath();g.moveTo(0,0);g.arc(0,0,160,a,a+.55);g.fill()}g.globalAlpha=1;
  disc(0,0,82,'#ff8fb0');for(let i=0;i<12;i+=2){g.fillStyle='#ffb3c9';g.beginPath();g.moveTo(0,0);g.arc(0,0,82,i/12*T,(i+1)/12*T);g.fill()}g.restore();
@@ -270,23 +272,39 @@ const paint=(ctx,i,t)=>{g=ctx;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clea
 const thumb=(i,t)=>{paint(og,i,t);tc[i].clearRect(0,0,180,180);tc[i].drawImage(off,0,0,180,180)};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let cur=0,t=calm?S[0][3]:0,last=0,on=!calm,auto=!calm,f=0;
-const show=()=>{paint(main,cur,t);
- // iris between scenarios while playing them all
- if(auto){const q=Math.max(1-ease(t/.35),ease((t-S[cur][2]+.35)/.35));if(q>0){g.fillStyle='#15121f';g.beginPath();g.rect(0,0,360,360);g.arc(180,180,256*(1-q),0,T,true);g.fill()}}};
+const show=()=>{if(way)between();else paint(main,cur,t)};
+// ---- transitions, the same as in board/transitions.py: A is the old picture, B the new one, p goes from 0 to 1
+const sheet=()=>{const x=document.createElement('canvas');x.width=x.height=360;return x},A=sheet(),B=sheet(),tiny=sheet(),bg=B.getContext('2d');
+const ring=(im,r)=>{main.save();main.beginPath();main.arc(180,180,Math.max(0,r),0,T);main.clip();main.drawImage(im,0,0);main.restore()};
+const CH={iris:['Iris',.75,p=>{main.fillStyle='#11121a';main.fillRect(0,0,360,360);ring(p<.5?A:B,182*Math.abs(1-2*ease(p)))}],
+ fade:['Fade',.5,p=>{main.drawImage(A,0,0);main.globalAlpha=ease(p);main.drawImage(B,0,0);main.globalAlpha=1}],
+ slide:['Slide',.55,p=>{const s=360*ease(p);main.drawImage(A,-s,0);main.drawImage(B,360-s,0)}],
+ sweep:['Clock hand',.9,p=>{const w=T*ease(p);main.drawImage(A,0,0);main.save();main.beginPath();main.moveTo(180,180);main.arc(180,180,190,-T/4,w-T/4);main.clip();main.drawImage(B,0,0);main.restore();main.strokeStyle='#ff8a5c';main.lineWidth=4.4;main.beginPath();main.moveTo(180,180);main.lineTo(180+190*Math.sin(w),180-190*Math.cos(w));main.stroke()}],
+ wheel:['Big wheel',.85,p=>{const st=2*Math.asin(372/880);for(const[im,w]of[[A,-ease(p)*st],[B,(1-ease(p))*st]]){main.save();main.translate(180,620);main.rotate(w);main.drawImage(im,-180,-620);main.restore()}}],
+ drop:['Water drop',1,p=>{const r=235*(1-(1-p)**1.6);main.drawImage(A,0,0);for(let k=26;k>=-34;k-=3){const q=r+k,z=1+13*(1-p)*Math.sin(k*.16)*Math.exp(-k*k/1100)/Math.max(q,12);if(q<=0)continue;main.save();main.beginPath();main.arc(180,180,q,0,T);main.clip();main.translate(180,180);main.scale(1/z,1/z);main.drawImage(k>0?A:B,-180,-180);main.restore()}ring(B,r-36)}],
+ flip:['Flip board',.7,p=>{const e=ease(p),h=180*Math.abs(Math.cos(Math.PI*e));main.drawImage(B,0,0,360,180,0,0,360,180);main.drawImage(A,0,180,360,180,0,180,360,180);const[im,y,s]=e<.5?[A,180-h,0]:[B,180,180];if(h>.5){main.drawImage(im,0,s,360,180,0,y,360,h);main.fillStyle=`rgba(0,0,0,${e<.5?e:1-e})`;main.fillRect(0,y,360,h)}main.fillStyle='#000';main.fillRect(0,179,360,2)}],
+ dots:['Dots',.8,p=>{main.drawImage(A,0,0);main.save();main.beginPath();for(let r=0;r<20;r++)for(let k=-1;k<21;k++){const x=k*18+9+9*(r%2),q=(p-x/360*.54)/.45*12.8;if(q>0){main.moveTo(x+q,r*18+9);main.arc(x,r*18+9,q,0,T)}}main.clip();main.drawImage(B,0,0);main.restore()}],
+ pixels:['Pixels',.7,p=>{const s=[1,4,8,12,20,30,45,60][Math.floor(7.99*(1-Math.abs(1-2*p)))],n=360/s,x=tiny.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,360,360);x.drawImage(p<.5?A:B,0,0,n,n);main.imageSmoothingEnabled=false;main.drawImage(tiny,0,0,n,n,0,0,360,360);main.imageSmoothingEnabled=true}]};
+let way=null,p=0,turn=-1;
+$('change').innerHTML='<option value="mix">All, in turn</option>'+Object.entries(CH).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')+'<option value="none">None</option>';
+const between=()=>{const e=cl(p);paint(bg,cur,t);main.setTransform(1,0,0,1,0,0);main.clearRect(0,0,360,360);main.save();main.beginPath();main.arc(180,180,180,0,T);main.clip();main.fillStyle='#000';main.fillRect(0,0,360,360);way[2](e);main.restore()};
+// leave the picture that is on now and open screen i
+const go=i=>{const x=A.getContext('2d');x.clearRect(0,0,360,360);x.drawImage(c,0,0);let k=$('change').value;if(k==='mix')k=Object.keys(CH)[turn=(turn+1)%Object.keys(CH).length];way=calm?null:CH[k]||null;p=0;cur=i;t=0};
 let styled='';
-const styles=()=>{const k=cur+'-'+look[cur];if(k===styled)return;styled=k;$('styles').innerHTML=S[cur][1].map((x,i)=>`<button data-i="${i}" aria-pressed="${i===look[cur]}">${x[1]}</button>`).join('');for(const b of $('styles').children)b.onclick=()=>{look[cur]=+b.dataset.i;t=0;auto=false;run();show()}};
+const styles=()=>{const k=cur+'-'+look[cur];if(k===styled)return;styled=k;$('styles').innerHTML=S[cur][1].map((x,i)=>`<button data-i="${i}" aria-pressed="${i===look[cur]}">${x[1]}</button>`).join('');for(const b of $('styles').children)b.onclick=()=>{look[cur]=+b.dataset.i;go(cur);auto=false;run();show()}};
 const mark=()=>{styles();S.forEach((s,i)=>$('b'+i).setAttribute('aria-current',i===cur));$('play').textContent=on?'Pause':'Play';$('all').setAttribute('aria-pressed',auto);c.setAttribute('aria-label','Display preview: '+S[cur][0])};
-const tick=now=>{if(!on)return;t+=Math.min(.1,(now-last)/1000);last=now;if(t>=S[cur][2]){t=0;if(auto){cur=(cur+1)%S.length;mark()}}show();
+const tick=now=>{if(!on)return;const dt=Math.min(.1,(now-last)/1000);last=now;if(way){p+=dt/way[1];if(p>=1)way=null}else t+=dt;if(t>=S[cur][2]){if(auto){go((cur+1)%S.length);mark()}else t=0}show();
  if(f++%2===0){const i=f/2%S.length|0;thumb(i,(now/1000+S[i][3])%S[i][2])}requestAnimationFrame(tick)};
 const roll=()=>Object.values(FILMS).forEach(v=>{if(on)v.play().catch(()=>{});else v.pause()});
 const run=()=>{if(!on){on=true;last=performance.now();requestAnimationFrame(tick)}roll();mark()};
-S.forEach((s,i)=>$('b'+i).onclick=()=>{cur=i;t=0;auto=false;run();show()});
+S.forEach((s,i)=>$('b'+i).onclick=()=>{go(i);auto=false;run();show()});
+$('change').onchange=()=>{go((cur+1)%S.length);run();show()};
 $('play').onclick=()=>{if(on){on=false;roll();mark()}else run()};
 $('all').onclick=()=>{auto=!auto;if(auto)run();else mark()};
 $('size').onclick=e=>{const r=$('dev').classList.toggle('real');e.target.setAttribute('aria-pressed',r);e.target.textContent=r?'Enlarge':'Real pixels'};
 // for tools/render_anims.py
 window.screens=()=>S.map(x=>[x[0],x[2],x[1].map(k=>k[0])]);
-window.frame=(i,t,style=0)=>{auto=false;look[i]=style;paint(main,i,t)};
+window.frame=(i,t,style=0)=>{auto=false;way=null;look[i]=style;paint(main,i,t)};
 const init=()=>{S.forEach((s,i)=>thumb(i,s[3]));show()};
 mark();init();roll();Promise.all(['600 21px Fredoka',serif(90,400),serif(25),sans(17),sans(17,500)].map(f=>document.fonts.load(f))).then(init,()=>{});
 if(on)requestAnimationFrame(n=>{last=n;tick(n)});
