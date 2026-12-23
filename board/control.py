@@ -12,10 +12,11 @@ from PIL import Image
 from base import ASSETS, HERE, now
 from boardstats import temperature
 from today import occasion
+from transitions import NAMES as CHANGES
 
 PORT = 8080
 DEFAULT = {"screens": [], "night": {"on": True, "from": "23:00", "to": "07:00", "level": 35}, "events": {"star": True, "print": True, "plane": True},
-           "special": True, "fps": 25, "birthday": "", "name": "", "printer": {"kind": "bambu", "host": "", "serial": "", "code": ""}}
+           "special": True, "fps": 25, "change": "mix", "birthday": "", "name": "", "printer": {"kind": "bambu", "host": "", "serial": "", "code": ""}}
 TIME, DAY = re.compile(r"([01]\d|2[0-3]):[0-5]\d$"), re.compile(r"(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
 
 
@@ -58,6 +59,8 @@ class Control:
         s["screens"] += [{"id": i, "on": True, "seconds": self.names[i][1], "style": self.style(i)} for i in self.names if i not in have]
         if new.get("fps") in (10, 15, 25):
             s["fps"] = new["fps"]
+        if new.get("change") in [i for i, _ in CHANGES]:
+            s["change"] = new["change"]
         n = new.get("night") or {}
         if "on" in n:
             s["night"]["on"] = bool(n["on"])
@@ -124,7 +127,7 @@ class Control:
         ready = lambda o: getattr(o, "ready", lambda: True)()
         heat = temperature()
         return {"settings": s, "titles": {i: n[0] for i, n in self.names.items()}, "timed": {i: n[2] for i, n in self.names.items()}, "ready": {i: bool(ready(o)) for i, o in self.info.items()},
-                "current": self.current, "hold": self.hold, "night": self.night(), "printer": getattr(self.info.get("printer"), "note", ""), "heat": heat and round(heat), "styles": {i: n[3] for i, n in self.names.items()}, "time": now().strftime("%H:%M")}
+                "current": self.current, "hold": self.hold, "night": self.night(), "printer": getattr(self.info.get("printer"), "note", ""), "heat": heat and round(heat), "styles": {i: n[3] for i, n in self.names.items()}, "changes": CHANGES, "time": now().strftime("%H:%M")}
 
     def picture(self):
         a = np.frombuffer(bytes(self.fb), ">u2").reshape(360, 360).astype("uint16")

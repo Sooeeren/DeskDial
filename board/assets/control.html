@@ -54,8 +54,8 @@ input[type=range]{width:100%;accent-color:var(--hot);height:44px}
 </div>
 <div>
 <section><h2>Screens</h2><p>Tap a name to show it now, and pick a style next to it. Screens without anything to show are skipped by themselves.</p><ul id="list"></ul></section>
-<section><h2>Movement</h2><p>Fewer pictures per second mean less work for the board. At 10 it stays about 2 °C cooler.</p>
-<div class="grid"><label>Pictures per second<select id="fps"><option value="25">25, smooth</option><option value="15">15, calm</option><option value="10">10, coolest</option></select></label></div></section>
+<section><h2>Movement</h2><p>The transition is how one screen gives way to the next. Fewer pictures per second mean less work for the board. At 10 it stays about 2 °C cooler.</p>
+<div class="grid"><label>Transition<select id="change"></select></label><label>Pictures per second<select id="fps"><option value="25">25, smooth</option><option value="15">15, calm</option><option value="10">10, coolest</option></select></label></div></section>
 <section><h2>Night mode</h2><p>Only a dim clock. It also lets the board cool down.</p>
 <label class="sw"><span>Use night mode</span><input type="checkbox" id="n-on"></label>
 <div class="grid"><label>From<input type="time" id="n-from"></label><label>Until<input type="time" id="n-to"></label><label>Brightness<input type="range" id="n-level" min="8" max="100"></label></div></section>
@@ -99,6 +99,7 @@ let shown='';
 function draw(){const s=S.settings,n=s.night;$('now').textContent=S.night&&S.current==='night'?'Night mode':S.titles[S.current]||(S.current==='moment'?'A special moment':'Starting');
  $('hold').textContent=S.hold?'Play all again':'Keep this one';$('hold').className=S.hold?'hot':'';$('info').textContent=(S.heat?`Board at ${S.heat} °C. `:'')+(S.night?'Night mode is on now.':'');
  const k=JSON.stringify([s.screens,S.current,S.ready]);if(k!==shown&&!(['number','select-one'].includes(document.activeElement?.type)&&$('list').contains(document.activeElement))){shown=k;list()}
+ if(!$('change').length)$('change').append(...S.changes.map(([v,n])=>el('option',{value:v,textContent:n})));if(!busy($('change')))$('change').value=s.change;
  if(!busy($('fps')))$('fps').value=s.fps;$('n-on').checked=n.on;for(const q of['from','to','level'])if(!busy($('n-'+q)))$('n-'+q).value=n[q];
  for(const[q]of EV)$('e-'+q).checked=s.events[q];$('special').checked=s.special;if(!busy($('name')))$('name').value=s.name;
  if(!busy($('b-day'))&&!busy($('b-month'))&&(s.birthday||!$('b-day').value&&!$('b-month').value)){$('b-month').value=s.birthday.slice(0,2);$('b-day').value=s.birthday?+s.birthday.slice(3):''}
@@ -108,7 +109,7 @@ const kind=()=>document.querySelectorAll('.bb').forEach(e=>e.hidden=$('p-kind').
 document.head.append(el('style',{textContent:'[hidden]{display:none!important}'}));
 $('next').onclick=()=>act({action:'next'});$('hold').onclick=()=>act({action:'hold',id:S?.hold?null:S?.current});
 $('n-on').onchange=e=>set({night:{on:e.target.checked}});for(const q of['from','to'])$('n-'+q).onchange=e=>e.target.value&&set({night:{[q]:e.target.value}});$('n-level').onchange=e=>set({night:{level:+e.target.value}});
-$('fps').onchange=e=>set({fps:+e.target.value});$('special').onchange=e=>set({special:e.target.checked});$('name').onchange=e=>set({name:e.target.value});
+$('change').onchange=async e=>{await set({change:e.target.value},'');act({action:'next'});say('Look at the display')};$('fps').onchange=e=>set({fps:+e.target.value});$('special').onchange=e=>set({special:e.target.checked});$('name').onchange=e=>set({name:e.target.value});
 $('b-day').onchange=$('b-month').onchange=()=>{const d=+$('b-day').value,m=$('b-month').value;if(d&&m)set({birthday:m+'-'+String(d).padStart(2,'0')});else if(!d&&!m)set({birthday:''})};
 for(const q of['kind','host','serial','code'])$('p-'+q).oninput=()=>{$('p-host').dataset.d='1';kind()};
 $('p-save').onclick=()=>{delete $('p-host').dataset.d;set({printer:{kind:$('p-kind').value,host:$('p-host').value.trim(),serial:$('p-serial').value.trim(),code:$('p-code').value}},'Connecting to the printer');$('p-code').value=''};
