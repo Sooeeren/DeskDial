@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+
+# installed on the board by install.sh
+board/lib/
+
+# made by the player: your settings (with the printer's access code) and what it remembers
+board/settings.json
+board/state.json
+*.json.new
+
+# map data downloaded by tools/make_map.py
+tools/data/
