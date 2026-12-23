@@ -31,6 +31,18 @@ class Anim:
         self.fps, self.n = struct.unpack_from("<HI", self.m, 4)
         self.off = struct.unpack_from("<%dI" % (self.n + 1), self.m, 10)
 
+        self.edge = int(self.fps * .36) + 1                     # the recordings open and close with an iris, leave that out
+        if self.n < 4 * self.edge:
+            self.edge = 0
+
+    def first(self):
+        """What the screen looks like when it opens."""
+        import numpy as np
+        fb = bytearray(N * N * 2)
+        for k in range(self.edge + 1):
+            self.apply(k, fb, [None] * BANDS)
+        return np.frombuffer(fb, ">u2").reshape(N, N).astype("uint16")
+
     def apply(self, k, fb, dirty):
         """Patch frame k into fb and widen the dirty x range of each band."""
         o = self.off[k]
@@ -158,7 +170,7 @@ class Panel:
 
 
 class Live:
-    """A screen drawn on the spot, opened and closed with the same iris as the recorded ones."""
+    """A screen drawn on the spot."""
     fps = 25
 
     def __init__(self, path=None, screen=None):
@@ -183,8 +195,7 @@ class Live:
         self.s = screen
         self.seconds = self.s.seconds
         y, x = np.mgrid[0:N, 0:N]
-        self.rad = np.hypot(x - 179.5, y - 179.5)
-        self.round = self.rad > 180
+        self.round = np.hypot(x - 179.5, y - 179.5) > 180
         # a fine fixed pattern hides the steps between the panel's 65,000 colours
         b = np.array([[0]])
         for _ in range(3):
@@ -193,35 +204,70 @@ class Live:
         self.d8, self.d4 = b >> 3, b >> 4
 
     def draw(self, t, fb, dirty):
-        self.plain(self.s.frame(t), fb, dirty, t)
+        self.plain(self.s.frame(t), fb, dirty)
 
-    def plain(self, picture, fb, dirty, t=None):
+    def pixels(self, picture):
+        """A picture in the panel's colours, cut to the round glass."""
         np = self.np
         a = np.asarray(picture).astype("uint16")
         top, d8, d4 = np.minimum, self.d8, self.d4
         a = (top(a[..., 0] + d8, 255) >> 3) << 11 | (top(a[..., 1] + d4, 255) >> 2) << 5 | top(a[..., 2] + d8, 255) >> 3
-        ease = lambda v: (lambda v: v * v * (3 - 2 * v))(min(1, max(0, v)))
-        q = 0 if t is None else max(1 - ease(t / .35), ease((t - self.seconds + .35) / .35))
-        if q > 0:
-            a[self.rad > 256 * (1 - q)] = 0x1083
         a[self.round] = 0
-        a = a.astype(">u2")
-        old = np.frombuffer(fb, ">u2").reshape(N, N)
-        diff = (a != old).reshape(BANDS, BAND, N).any(1)
-        for i in range(BANDS):
-            c = np.flatnonzero(diff[i])
-            if len(c):
-                dirty[i] = (int(c[0]), int(c[-1]) + 1)
-        fb[:] = a.tobytes()
+        return a
+
+    def plain(self, picture, fb, dirty):
+        put(self.pixels(picture), fb, dirty)
+
+    def first(self):
+        """What the screen looks like when it opens."""
+        self.s.prepare(self.seconds)
+        return self.pixels(self.s.frame(0))
+
+
+def put(a, fb, dirty):
+    """Write a whole picture into fb and note what changed."""
+    import numpy as np
+    a = a.astype(">u2")
+    diff = (a != np.frombuffer(fb, ">u2").reshape(N, N)).reshape(BANDS, BAND, N).any(1)
+    for i in range(BANDS):
+        c = np.flatnonzero(diff[i])
+        if len(c):
+            dirty[i] = (int(c[0]), int(c[-1]) + 1)
+    fb[:] = a.tobytes()
+
+
+def change(name, b, fb, panel):
+    """Play the transition from the picture in fb to the picture b."""
+    import numpy as np
+    from transitions import OUT, STYLES
+    a = np.frombuffer(bytes(fb), ">u2").reshape(N, N).astype("uint16")
+    t0, job, shown, p = time.monotonic(), None, 0, 0
+    _, step, seconds = STYLES.get(name, ("", None, 0))
+    while p < 1:
+        p = (time.monotonic() - t0 + .03) / seconds if step else 1
+        c = step(a, b, p) if p < 1 else b
+        if p < 1:
+            c[OUT] = 0
+        dirty = [None] * BANDS
+        put(c, fb, dirty)
+        if job:
+            job.result()
+        job = sender.submit(panel.show, bytearray(fb), dirty)
+        shown += 1
+        time.sleep(max(0, t0 + shown / 40 - time.monotonic()))
+    job.result()
+    return shown / (time.monotonic() - t0)
 
 
 def play_anim(a, fb, panel, stop=lambda: False, fps=lambda: 25):
-    t0 = time.monotonic()
-    shown = sent = k = 0
-    while k < a.n and not stop():
+    """Play a recording. fb already holds its first picture."""
+    k, end = a.edge + 1, a.n - a.edge
+    t0 = time.monotonic() - k / a.fps
+    shown = sent = 0
+    while k < end and not stop():
         # when late, patch the missed frames too and send them as one
         last = time.monotonic()
-        want = min(a.n - 1, max(k, int((last - t0) * a.fps)))
+        want = min(end - 1, max(k, int((last - t0) * a.fps)))
         dirty = [None] * BANDS
         while k <= want:
             a.apply(k, fb, dirty)
@@ -268,10 +314,14 @@ def play_live(a, fb, panel, stop=lambda: False, fps=lambda: 25):
 
 def play_night(clock, live, fb, panel, control):
     """The dim clock: one picture a second, almost nothing to do for the board."""
+    fresh = True
     while control.night() and not control.goto and not control.skip:
         control.queue.clear()
         dirty = [None] * BANDS
         clock.night_level = control.settings["night"]["level"]
+        if fresh:
+            change("fade", live.pixels(clock.night(clock.night_level)), fb, panel)
+            fresh = False
         live.plain(clock.night(clock.night_level), fb, dirty)
         panel.show(fb, dirty)
         for _ in range(4):
@@ -288,6 +338,7 @@ def main():
     from control import Control
     from moments import GOLD, CORAL, Moment, Stage, Watcher
     from today import Today
+    from transitions import STYLES
     from datetime import datetime
     from base import now
     recorded = {"pixel-desk": ("Pixel desk", {"snow": "Snowy night", "day": "Sunny morning", "rain": "Rainy autumn"}), "fishbowl": ("Cat and fishbowl", {"grey": "Grey cat", "ginger": "Ginger cat", "black": "Black cat"}),
@@ -373,12 +424,28 @@ def main():
         from clock import Clock
         clock = Clock({})
     plain = Live(screen=clock)
-    seen, last, party = set(), None, None
+    seen, last, party, before = set(), None, None, None
+
+    def enter(key, a):
+        """Change from the last screen to this one with the transition from the settings."""
+        nonlocal before
+        name = control.settings["change"]
+        if name == "mix":
+            turn["change"] = (turn.get("change", -1) + 1) % len(STYLES)
+            name = list(STYLES)[turn["change"]]
+        if key == before and name != "none":  # the same screen once more
+            name = "fade"
+        rate = change(name, a.first(), fb, panel)
+        if name not in seen and name != "none":
+            seen.add(name)
+            print("%s: %.1f fps" % (name, rate), flush=True)
+        before = key
 
     def play(ident, a, stop):
         dress(ident, 1)
         control.current = ident
         a = a if isinstance(a, Live) else a.film
+        enter((ident, (a.s if isinstance(a, Live) else screens[ident]).style), a)
         t0 = time.monotonic()
         shown, sent = (play_live if isinstance(a, Live) else play_anim)(a, fb, panel, stop, lambda: control.settings["fps"])
         if ident not in seen:
@@ -416,6 +483,7 @@ def main():
             stage.start(m) if m.kind != "today" else setattr(stage, "m", m)
             moment.seconds = stage.seconds = m.seconds
             control.current = "moment"
+            enter("moment", moment)
             play_live(moment, fb, panel, lambda: bool(control.goto or control.skip), lambda: control.settings["fps"])
             continue
         if control.night():
