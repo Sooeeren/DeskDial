@@ -1,8 +1,9 @@
 {
   "screen": "weather",
-  "place": "Linz",
-  "lat": 48.31,
-  "lon": 14.29,
-  "seconds": 21,
-  "title": "Weather"
+  "title": "Weather",
+  "place": "Vienna",
+  "lat": 48.208,
+  "lon": 16.372,
+  "skyline": "vienna",
+  "seconds": 21
 }

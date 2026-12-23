@@ -1,11 +1,11 @@
-"""Live weather with the Linz skyline: now, the next hours and the next days.
+"""Live weather over the skyline: now, the next hours and the next days.
 
 Weather data by Open-Meteo.com (CC BY 4.0), free, no key. Settings are in frames/05-weather.live.
 """
 import json, math, os, threading, time, urllib.request
 from datetime import datetime, timedelta
 import numpy as np
-from base import ASSETS, now
+from base import ASSETS, Styled, arc, disc, ease, fit, now
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 N, WATER = 360, 312
@@ -31,6 +31,17 @@ def kind(code):
     return "cloud", "Cloudy"
 
 
+def warmth(v):
+    """Colour for a temperature."""
+    steps = [(-15, (112, 92, 206)), (-4, (70, 122, 222)), (5, (58, 172, 206)), (13, (92, 192, 140)), (20, (246, 196, 88)), (27, (242, 134, 74)), (35, (214, 62, 66))]
+    if v <= steps[0][0]:
+        return steps[0][1]
+    for (a, ca), (b, cb) in zip(steps, steps[1:]):
+        if v <= b:
+            return mix(ca, cb, (v - a) / (b - a))
+    return steps[-1][1]
+
+
 def deg(v):
     return ("%d°" % round(v)).replace("-0°", "0°").replace("-", "\u2212")
 
@@ -39,10 +50,84 @@ def mix(a, b, f):
     return tuple(int(x + (y - x) * f) for x, y in zip(a, b))
 
 
-class Weather:
+def back(city, d, P, wave, c, S):
+    """What stands behind the houses."""
+    if city == "linz":  # the Poestlingberg with its basilica
+        hill = lambda x: 301 - 36 * math.exp(-((x - 92) / 62) ** 2) - 6 * math.sin(x / 33)
+        d.polygon(P(wave(hill) + [(N, WATER), (0, WATER)]), fill=c); y = hill(92) + 3
+        d.rectangle([81 * S, (y - 13) * S, 103 * S, y * S], fill=c); d.polygon(P([(79, y - 12), (92, y - 19), (105, y - 12)]), fill=c)
+        for x in (83, 101):
+            d.rectangle([(x - 3) * S, (y - 27) * S, (x + 3) * S, y * S], fill=c); d.ellipse([(x - 3.8) * S, (y - 34) * S, (x + 3.8) * S, (y - 25) * S], fill=c); d.polygon(P([(x - 1.4, y - 32), (x, y - 40), (x + 1.4, y - 32)]), fill=c)
+        return
+    d.polygon(P(wave(lambda x: 292 - 7 * math.sin(x / 38 + 2) - 4 * math.sin(x / 17)) + [(N, WATER), (0, WATER)]), fill=c)
+    if city != "vienna":
+        return
+    x, y, r = 82, 271, 27  # the giant wheel in the Prater
+    d.ellipse([(x - r) * S, (y - r) * S, (x + r) * S, (y + r) * S], outline=c, width=int(1.6 * S))
+    for k in range(12):
+        a = k * math.pi / 6 + .13; q, w = x + r * math.cos(a), y + r * math.sin(a); d.line([(x * S, y * S), (q * S, w * S)], fill=c, width=2); d.rounded_rectangle([(q - 3.3) * S, (w - 1) * S, (q + 3.3) * S, (w + 3.6) * S], S, fill=c)
+    for q in (-13, 13):
+        d.line([(x * S, y * S), ((x + q) * S, 306 * S)], fill=c, width=int(1.8 * S))
+    x = 300  # the Danube Tower
+    d.polygon(P([(x - 2.4, 312), (x - 1.2, 236), (x + 1.2, 236), (x + 2.4, 312)]), fill=c); d.rounded_rectangle([(x - 7) * S, 240 * S, (x + 7) * S, 244 * S], 2 * S, fill=c); d.rounded_rectangle([(x - 5) * S, 236 * S, (x + 5) * S, 240 * S], 2 * S, fill=c); d.line([(x * S, 236 * S), (x * S, 219 * S)], fill=c, width=3)
+    d.rectangle([326 * S, 252 * S, 335 * S, 312 * S], fill=c); d.rectangle([338 * S, 264 * S, 345 * S, 312 * S], fill=c)
+
+
+def front(city, d, P, c, S):
+    """The church that rises above the roofs."""
+    b = WATER
+    if city == "vienna":  # St. Stephen's: tall south tower, steep roof, small north tower; and the dome of the Karlskirche
+        x = 206; d.polygon(P([(x - 7, b), (x - 6, b - 34), (x - 4.4, b - 36), (x - 3.6, b - 54), (x - 2.2, b - 56), (x, b - 88), (x + 2.2, b - 56), (x + 3.6, b - 54), (x + 4.4, b - 36), (x + 6, b - 34), (x + 7, b)]), fill=c)
+        for q, h in ((-5.4, 40), (5.4, 40), (-3.4, 60), (3.4, 60)):
+            d.polygon(P([(x + q - 1, b - h + 6), (x + q, b - h), (x + q + 1, b - h + 6)]), fill=c)
+        d.polygon(P([(x + 6, b), (x + 6, b - 22), (x + 11, b - 45), (x + 44, b - 45), (x + 49, b - 22), (x + 49, b)]), fill=c)
+        for q in (43, 51):
+            d.rectangle([(x + q - 2.4) * S, (b - 42) * S, (x + q + 2.4) * S, b * S], fill=c); d.polygon(P([(x + q - 3, b - 41), (x + q, b - 55), (x + q + 3, b - 41)]), fill=c)
+        x = 138; d.rectangle([(x - 12) * S, (b - 31) * S, (x + 12) * S, b * S], fill=c); d.ellipse([(x - 12) * S, (b - 48) * S, (x + 12) * S, (b - 18) * S], fill=c); d.rectangle([(x - 2) * S, (b - 54) * S, (x + 2) * S, (b - 46) * S], fill=c); d.polygon(P([(x - 2, b - 53), (x, b - 60), (x + 2, b - 53)]), fill=c)
+        for q in (-19, 19):
+            d.rectangle([(x + q - 2) * S, (b - 38) * S, (x + q + 2) * S, b * S], fill=c); d.ellipse([(x + q - 2.4) * S, (b - 42) * S, (x + q + 2.4) * S, (b - 36) * S], fill=c)
+    elif city == "linz":
+        x = 246  # the cathedral
+        d.rectangle([(x - 5) * S, (b - 44) * S, (x + 5) * S, b * S], fill=c); d.polygon(P([(x - 6, b - 43), (x, b - 74), (x + 6, b - 43)]), fill=c)
+        d.rectangle([(x + 5) * S, (b - 27) * S, (x + 34) * S, b * S], fill=c); d.polygon(P([(x + 4, b - 26), (x + 9, b - 36), (x + 31, b - 36), (x + 36, b - 26)]), fill=c)
+
+
+def skyline(city, far, near, lit):
+    """Silhouette of the town at the river: "vienna", "linz", or only hills and houses."""
+    S = 3; im = Image.new("RGBA", (N * S, N * S), far + (0,)); d = ImageDraw.Draw(im)
+    P = lambda pts: [(x * S, y * S) for x, y in pts]
+    wave = lambda f: [(x, f(x)) for x in range(0, N + 4, 4)]
+    d.polygon(P(wave(lambda x: 272 - 9 * math.sin(x / 47 + 1) - 6 * math.sin(x / 21)) + [(N, WATER), (0, WATER)]), fill=mix(far, near, .15) + (255,))
+    c = mix(far, near, .5) + (255,)
+    back(city, d, P, wave, c, S)
+    c = near + (255,)
+    rng, x, windows = np.random.default_rng(11), -4, []
+    while x < N:
+        w, h = int(rng.integers(12, 23)), int(rng.integers(13, 29))
+        if 226 < x < 262 or city == "vienna" and 196 < x < 226:
+            h = 14
+        top = WATER - h
+        d.rectangle([x * S, top * S, (x + w) * S - 1, WATER * S], fill=c)
+        if rng.random() < .72:
+            d.polygon(P([(x - 1, top), (x + w / 2, top - w * .36), (x + w + 1, top)]), fill=c)
+        for wx in range(x + 3, x + w - 3, 5):
+            for wy in range(top + 4, WATER - 5, 6):
+                if rng.random() < .42:
+                    windows.append((wx, wy))
+        x += w
+    front(city, d, P, c, S)
+    if lit > 0:
+        for wx, wy in windows:
+            d.rectangle([wx * S, wy * S, (wx + 2) * S, (wy + 2.6) * S], fill=mix(near, (255, 204, 122), lit) + (255,))
+    return im.resize((N, N), Image.LANCZOS)
+
+
+class Weather(Styled):
+    STYLES = (('skyline', 'City skyline'), ('ring', '24 hour ring'), ('icon', 'Big icon'))
     def __init__(self, cfg):
         self.url = URL % (float(cfg["lat"]), float(cfg["lon"]))
         self.place = str(cfg.get("place", ""))[:20]
+        self.city = str(cfg.get("skyline", ""))
         self.seconds = max(9, float(cfg.get("seconds", 21)))
         self.data, self.stamp, self.until, self.wake = None, 0, 0, threading.Event()
         self.cache, self.scene_key = {}, None
@@ -66,7 +151,7 @@ class Weather:
                 self.wake.wait()
             if self.data is None or time.monotonic() - self.stamp > 900:
                 try:
-                    req = urllib.request.Request(self.url, headers={"User-Agent": "round-display/1.0 (hobby desk display)"})
+                    req = urllib.request.Request(self.url, headers={"User-Agent": "deskdial/1.0 (hobby desk display)"})
                     with urllib.request.urlopen(req, timeout=10) as r:
                         d = json.loads(r.read(500000))
                     d["current"]["temperature_2m"], d["hourly"]["temperature_2m"][21], d["daily"]["sunset"][3]
@@ -154,44 +239,6 @@ class Weather:
         return self.cache[k]
 
     # ---- the scene behind the numbers
-    def skyline(self, far, near, lit, night):
-        """Hills, the Poestlingberg with its basilica, and the old town with the cathedral."""
-        S = 3; im = Image.new("RGBA", (N * S, N * S), far + (0,)); d = ImageDraw.Draw(im)
-        P = lambda pts: [(x * S, y * S) for x, y in pts]
-        wave = lambda f: [(x, f(x)) for x in range(0, N + 4, 4)]
-        d.polygon(P(wave(lambda x: 272 - 9 * math.sin(x / 47 + 1) - 6 * math.sin(x / 21)) + [(N, WATER), (0, WATER)]), fill=mix(far, near, .15) + (255,))
-        hill = lambda x: 301 - 36 * math.exp(-((x - 92) / 62) ** 2) - 6 * math.sin(x / 33)
-        c = mix(far, near, .5) + (255,)
-        d.polygon(P(wave(hill) + [(N, WATER), (0, WATER)]), fill=c)
-        y = hill(92) + 3
-        d.rectangle([81 * S, (y - 13) * S, 103 * S, y * S], fill=c); d.polygon(P([(79, y - 12), (92, y - 19), (105, y - 12)]), fill=c)
-        for x in (83, 101):  # the two towers with their onion tops
-            d.rectangle([(x - 3) * S, (y - 27) * S, (x + 3) * S, y * S], fill=c)
-            d.ellipse([(x - 3.8) * S, (y - 34) * S, (x + 3.8) * S, (y - 25) * S], fill=c)
-            d.polygon(P([(x - 1.4, y - 32), (x, y - 40), (x + 1.4, y - 32)]), fill=c)
-        c = near + (255,)
-        rng, x, windows = np.random.default_rng(11), -4, []
-        while x < N:
-            w, h = int(rng.integers(12, 23)), int(rng.integers(13, 29))
-            if 226 < x < 262:
-                h = 14
-            top = WATER - h
-            d.rectangle([x * S, top * S, (x + w) * S - 1, WATER * S], fill=c)
-            if rng.random() < .72:
-                d.polygon(P([(x - 1, top), (x + w / 2, top - w * .36), (x + w + 1, top)]), fill=c)
-            for wx in range(x + 3, x + w - 3, 5):
-                for wy in range(top + 4, WATER - 5, 6):
-                    if rng.random() < .42:
-                        windows.append((wx, wy))
-            x += w
-        x, b = 246, WATER  # cathedral
-        d.rectangle([(x - 5) * S, (b - 44) * S, (x + 5) * S, b * S], fill=c); d.polygon(P([(x - 6, b - 43), (x, b - 74), (x + 6, b - 43)]), fill=c)
-        d.rectangle([(x + 5) * S, (b - 27) * S, (x + 34) * S, b * S], fill=c); d.polygon(P([(x + 4, b - 26), (x + 9, b - 36), (x + 31, b - 36), (x + 36, b - 26)]), fill=c)
-        if lit > 0:
-            for wx, wy in windows:
-                d.rectangle([wx * S, wy * S, (wx + 2) * S, (wy + 2.6) * S], fill=mix(near, (255, 204, 122), lit) + (255,))
-        return im.resize((N, N), Image.LANCZOS)
-
     def scene(self):
         """Everything that changes slowly, redrawn every few minutes."""
         c, dd, now = self.data["current"], self.data["daily"], self.clock()
@@ -229,7 +276,7 @@ class Weather:
                 a[s, x] += (255 - a[s, x]) * b * .8 * (1 - grey)
         base = Image.fromarray(np.clip(a, 0, 255).astype("uint8"))
         shade = mix(cols[1], (12, 20, 32), .3 + dark * .35)
-        self.town = self.skyline(mix(shade, cols[2], .45), mix(shade, (10, 16, 26), .55), min(1, dark * 1.3), self.night)
+        self.town = skyline(self.city, mix(shade, cols[2], .45), mix(shade, (10, 16, 26), .55), min(1, dark * 1.3))
         # clouds: bright on top, darker below
         cover = max(.22, c["cloud_cover"] / 100) if c["cloud_cover"] > 12 else 0
         n = self.noise
@@ -322,7 +369,7 @@ class Weather:
         self.cache[key] = out, out.convert("RGB"), out.getchannel("A")
         return self.cache[key]
 
-    def frame(self, t):
+    def draw_skyline(self, t):
         """RGB image at t seconds into the screen."""
         if self.data is None or time.monotonic() - self.stamp > 3 * 3600:
             im = Image.new("RGB", (N, N), (22, 34, 48)); d = ImageDraw.Draw(im)
@@ -368,4 +415,47 @@ class Weather:
         if i and q < .5:
             show(i - 1, 1 - ease(q / .3), -26 * ease(q / .4))
         show(i, ease((q - .15) / .35) if i else 1, 26 * (1 - ease((q - .1) / .4)) if i else 0)
+        return im
+
+    def waiting(self):
+        im = disc(); d = ImageDraw.Draw(im); fit(d, "No weather data", 180, 170, 500, 28, 20, 280); fit(d, "waiting for the internet", 180, 202, 400, 17, 13, 240, (170, 190, 205))
+        return im
+
+    def fresh(self):
+        return self.data is not None and time.monotonic() - self.stamp < 3 * 3600
+
+    def draw_ring(self, t):
+        """The next 24 hours around the edge, now at the top: colour is temperature, blue bars are the chance of rain."""
+        if not self.fresh():
+            return self.waiting()
+        n = self.clock(); key = (self.stamp, n.hour)
+        if getattr(self, "rkey", None) != key:
+            self.rkey = key; h, c, dd = self.data["hourly"], self.data["current"], self.data["daily"]; times = [datetime.fromisoformat(v) for v in h["time"]]; k0 = next((k for k, v in enumerate(times) if v >= n.replace(minute=0, second=0, microsecond=0)), 0)
+            S = 3; full = disc((24, 33, 42)).resize((N * S, N * S), Image.BICUBIC); d = ImageDraw.Draw(full); box = lambda r: [(180 - r) * S, (180 - r) * S, (180 + r) * S, (180 + r) * S]
+            for i in range(24):
+                k = min(k0 + i, len(times) - 1); a = i * 15 - 90; d.arc(box(175), a - 6.6, a + 6.6, fill=warmth(h["temperature_2m"][k]), width=17 * S); p = (h["precipitation_probability"][k] or 0) / 100
+                if p > .08:
+                    d.arc(box(154), a - 4, a + 4, fill=(96, 168, 236), width=int(3 * S + 13 * S * p))
+                if i % 6 == 0 and i:
+                    x, y = 180 + 124 * math.cos(math.radians(a)), 180 + 124 * math.sin(math.radians(a)); d.text((x * S, y * S), "%02d" % times[k].hour, font=self.font(500, 15 * S), fill=(150, 166, 178), anchor="mm")
+            self.rfull = full.resize((N, N), Image.LANCZOS); empty = disc((24, 33, 42)); yy, xx = np.mgrid[0:N, 0:N] - 179.5; self.rturn = (np.arctan2(xx, -yy) / math.tau + 8 / 360) % 1
+            for im in (self.rfull, empty):
+                d = ImageDraw.Draw(im); icon, words = kind(c["weather_code"]); q = self.icon(icon, not c["is_day"], 66); im.paste(q.convert("RGB"), (147, 74), q.getchannel("A")); s = deg(c["temperature_2m"]); f = self.font(500, 74)
+                d.text((180 + d.textlength("\u00b0", font=f) / 2 - 3, 178), s, font=f, fill=WHITE, anchor="mm"); fit(d, words, 180, 228, 500, 20, 14, 190); fit(d, "%s to %s today" % (deg(dd["temperature_2m_min"][0]), deg(dd["temperature_2m_max"][0])), 180, 253, 400, 15, 12, 170, (158, 174, 186))
+            self.rempty = np.asarray(empty)
+        if t < 1.7:
+            return Image.fromarray(np.where((self.rturn < ease(t / 1.5) * 1.01)[..., None], np.asarray(self.rfull), self.rempty).astype("uint8"))
+        im = self.rfull.copy(); r = 5 + 1.2 * math.sin(t * 3); ImageDraw.Draw(im).ellipse([180 - r, 13.5 - r, 180 + r, 13.5 + r], fill=WHITE)
+        return im
+
+    def draw_icon(self, t):
+        """One flat colour for the temperature, one big symbol, one number."""
+        if not self.fresh():
+            return self.waiting()
+        c = self.data["current"]; key = (self.stamp, c["temperature_2m"])
+        if getattr(self, "ikey", None) != key:
+            self.ikey = key; base = warmth(c["temperature_2m"]); base = mix(base, (16, 26, 48), .28 if c["is_day"] else .62); self.ibase = disc(mix(base, WHITE, .1), mix(base, (0, 0, 0), .16), 130, 230); d = ImageDraw.Draw(self.ibase); icon, words = kind(c["weather_code"])
+            s, f = deg(c["temperature_2m"]), self.font(600, 86); d.text((180 + d.textlength("\u00b0", font=f) / 2 - 3, 236), s, font=f, fill=WHITE, anchor="mm"); fit(d, words, 180, 292, 600, 23, 15, 230); fit(d, "%s, feels like %s" % (self.place, deg(c["apparent_temperature"])) if self.place else "feels like " + deg(c["apparent_temperature"]), 180, 318, 500, 14, 12, 190, mix(base, WHITE, .72))
+            q = self.icon(icon, not c["is_day"], 190); self.isym = q.convert("RGB"), q.getchannel("A"), q.getchannel("A").filter(ImageFilter.GaussianBlur(9)).point(lambda v: v // 4)
+        im = self.ibase.copy(); q = ease(t / .7); x, y = 85 + round(4 * math.sin(t * .8)), 10 + round(5 * math.sin(t * 1.3) + 34 * (1 - q)); rgb, a, sh = self.isym; im.paste((6, 12, 24), (x + 5, y + 12), sh); im.paste(rgb, (x, y), a if q >= 1 else a.point(lambda v: int(v * q)))
         return im
