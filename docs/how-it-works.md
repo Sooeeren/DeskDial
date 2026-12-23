@@ -3,7 +3,6 @@
 ```mermaid
 flowchart LR
     web[Web services] --> screens
-    pc[PC sender] -- UDP 45360 --> screens
     printer[3D printer] -- MQTT / Moonraker --> screens
     screens[board/screens] --> player
     anims[Recorded .anim files] --> player
@@ -17,7 +16,7 @@ flowchart LR
 [`player.py`](../board/player.py) plays one screen after another at up to 25 frames per second. There are two kinds:
 
 - **Live screens** (`.live`) are drawn on the board with numpy and Pillow. The file holds the settings, the code is in `board/screens/`.
-- **Recorded screens** (`.anim`) were drawn in the browser and saved as compressed frames. They cost almost no computing time.
+- **Recorded screens** (`.anim`) were drawn in the browser and saved as compressed frames. They cost almost no computing time. Each style is its own file, for example `02-pixel-desk@snow.anim`.
 
 **Only what changed is sent.** The picture is split into 30 bands of 12 rows. For each band the player finds the first and last changed column and sends just that part. A clock needs about 27 KB per frame this way instead of 253 KB.
 
@@ -25,7 +24,11 @@ flowchart LR
 
 **65,000 colours look like more.** The display takes 16 bits per pixel. A fixed dither pattern hides the steps in soft gradients.
 
-**No data, no screen.** Every live screen can say that it is not ready. The player then skips it, so a PC that is off or a missing internet connection never shows an error in the loop.
+**No data, no screen.** Every live screen can say that it is not ready. The player then skips it, so a printer that is off or a missing internet connection never shows an error in the loop.
+
+**Styles.** A live screen lists its looks in `STYLES` and has one `draw_<id>` function for each. The control page offers whatever it finds there.
+
+**Fewer pictures, less heat.** The control page can lower the limit from 25 to 15 or 10 pictures per second. The animations keep their speed. On my board, 10 instead of 25 pictures saved about 2 °C, because most of the heat is there even when nothing is drawn.
 
 ## Moments, night and special days
 
