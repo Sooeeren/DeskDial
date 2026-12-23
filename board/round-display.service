@@ -1,0 +1,17 @@
+# install.sh fills in @USER@ and @DIR@
+[Unit]
+Description=Animations on the round 360x360 display
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+SupplementaryGroups=gpio spidev
+Environment=SPI_HZ=50000000
+Environment=DISPLAY_ZONE=Europe/Vienna
+ExecStart=/usr/bin/python3 -B "@DIR@/player.py"
+Restart=always
+RestartSec=3
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target
