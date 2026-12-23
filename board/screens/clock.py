@@ -1,9 +1,9 @@
-"""Digital clock. The outer ring is the whole day in Linz: night, dawn, daylight and dusk, with the sun where it is now."""
+"""Digital clock. The outer ring is the whole day: night, dawn, daylight and dusk, with the sun where it is now."""
 import math
 from datetime import datetime, timedelta, timezone
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from base import N, TAU, WHITE, ZONE, ease, font, mix, now
+from base import N, TAU, WHITE, ZONE, Styled, arc, disc, ease, font, mix, now
 
 BG, CORAL = (11, 16, 22), (255, 134, 92)
 SKY = [(-90, (24, 33, 58)), (-14, (28, 39, 70)), (-7, (72, 68, 128)), (-1.5, (232, 116, 98)), (3, (255, 190, 116)), (11, (134, 196, 238)), (90, (104, 180, 238))]
@@ -28,10 +28,11 @@ def tint(e):
     return SKY[-1][1]
 
 
-class Clock:
+class Clock(Styled):
+    STYLES = (('day', 'Day ring'), ('stack', 'Big digits'), ('watch', 'Mechanical watch'), ('nixie', 'Nixie tubes'))
     def __init__(self, cfg):
         self.seconds = max(5, float(cfg.get("seconds", 20)))
-        self.lat, self.lon = float(cfg.get("lat", 48.306)), float(cfg.get("lon", 14.286))
+        self.lat, self.lon = float(cfg.get("lat", 48.208)), float(cfg.get("lon", 16.372))
         yy, xx = np.mgrid[0:N, 0:N].astype("float32") - 179.5
         self.rad, self.turn = np.hypot(xx, yy), np.arctan2(xx, -yy) / TAU % 1
         S = 4; y, x = (np.mgrid[0:N * S, 0:N * S].astype("float32") + .5) / S - 180
@@ -78,7 +79,7 @@ class Clock:
         self.base = np.asarray(im).astype("float32") + self.ticks * 34
         self.next_key = nxt[0] if up and down and nxt else ""
 
-    def frame(self, t):
+    def draw_day(self, t):
         n = now(); s = n.second + n.microsecond / 1e6
         key = (n.date(), n.hour * 60 + n.minute)
         if self.date != key:
@@ -126,3 +127,41 @@ class Clock:
         for y in (163, 191):
             d.ellipse([177 + dx, y - 3 + dy, 183 + dx, y + 3 + dy], fill=tuple(v // 2 for v in col))
         return im
+
+    def draw_stack(self, t):
+        """Hours over minutes, as large as the display allows. The minutes take the colour of the sky."""
+        n = now(); s = n.second + n.microsecond / 1e6
+        if not hasattr(self, "sbg"):
+            self.sbg, self.sdate, self.stext, self.sprev, self.sat = disc((20, 28, 36)), None, [None] * 4, [None] * 4, [-9.0] * 4
+        minute = (n.date(), n.hour, n.minute)
+        if self.sdate != minute:
+            self.sdate = minute; self.sky = mix(tint(max(-4, elevation(n, self.lat, self.lon))), (255, 255, 255), .12)
+            m = Image.new("L", (N * 4, 24 * 4)); ImageDraw.Draw(m).text((720, 48), n.strftime("%A, ") + n.strftime("%d %B").lstrip("0"), font=font(500, 15 * 4), fill=255, anchor="mm"); self.sday = m.resize((N, 24), Image.LANCZOS)
+        im = self.sbg.copy()
+        arc(im, 172, 5, 0, 360, (30, 39, 48)); arc(im, 172, 5, 0, max(1, s * 6), self.sky)
+        for i, c in enumerate("%02d%02d" % (n.hour, n.minute)):
+            if t < .1:
+                self.stext[i], self.sprev[i], self.sat[i] = c, None, -9
+            if self.stext[i] != c:
+                self.sprev[i], self.stext[i], self.sat[i] = self.stext[i], c, t
+            x, y, col = (131, 229)[i % 2], (99, 261)[i // 2], WHITE if i < 2 else self.sky; q = (t - self.sat[i]) / .5; enter = ease((t - .1 - i * .07) / .45)
+            for ch, dy, f in (((self.sprev[i], -24 * ease(q), 1 - ease(q) * 2.2), (c, 24 * (1 - ease(q)), (ease(q) - .3) / .7)) if q < 1 else ((c, 26 * (1 - enter), enter),)):
+                if f > 0:
+                    k = ("s", ch)
+                    if k not in self.glyph:
+                        g = Image.new("L", (110 * 4, 140 * 4)); ImageDraw.Draw(g).text((220, 280), ch, font=font(600, 172 * 4), fill=255, anchor="mm"); self.glyph[k] = g.resize((110, 140), Image.LANCZOS)
+                    g = self.glyph[k]; im.paste(col, (x - 55, int(y - 70 + dy)), g if f >= 1 else g.point(lambda v: int(v * f)))
+        im.paste((170, 186, 196), (0, 168), self.sday)
+        return im
+
+    def draw_watch(self, t):
+        if not hasattr(self, "_watch"):
+            from watch import Watch
+            self._watch = Watch({})
+        return self._watch.frame(t)
+
+    def draw_nixie(self, t):
+        if not hasattr(self, "_nixie"):
+            from nixie import Nixie
+            self._nixie = Nixie({})
+        return self._nixie.frame(t)
