@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15"><title>Wiring between the Radxa Cubie A5E and the round display</title><rect width="900" height="640" rx="14" fill="#0f161d"/>
+<text x="40" y="44" fill="#f3f7f8" font-size="20" font-weight="600">Radxa Cubie A5E, 40-pin header</text><text x="600" y="44" fill="#f3f7f8" font-size="20" font-weight="600">Round display</text><rect x="100" y="62" width="150" height="556" rx="8" fill="#1d3a2c"/>
+<circle cx="735" cy="312" r="150" fill="#1a2430" stroke="#33424f" stroke-width="8"/><circle cx="735" cy="312" r="122" fill="#0b1016"/><text x="735" y="306" fill="#f3f7f8" font-size="34" text-anchor="middle" font-weight="600">360×360</text><text x="735" y="336" fill="#a9b9c3" text-anchor="middle">GC9B72</text>
+<rect x="560" y="122" width="62" height="380" rx="8" fill="#22303c"/>
+<circle cx="152" cy="84" r="8" fill="#50606c"/><text x="134" y="89" fill="#7f929e" text-anchor="end" font-size="13">1</text>
+<text x="92" y="89" fill="#7f929e" text-anchor="end" font-size="14">3.3 V</text>
+<circle cx="198" cy="84" r="8" fill="#50606c"/><text x="216" y="89" fill="#7f929e" text-anchor="start" font-size="13">2</text>
+<circle cx="152" cy="111" r="8" fill="#50606c"/><text x="134" y="116" fill="#7f929e" text-anchor="end" font-size="13">3</text>
+<circle cx="198" cy="111" r="8" fill="#50606c"/><text x="216" y="116" fill="#7f929e" text-anchor="start" font-size="13">4</text>
+<circle cx="152" cy="138" r="8" fill="#50606c"/><text x="134" y="143" fill="#7f929e" text-anchor="end" font-size="13">5</text>
+<circle cx="198" cy="138" r="8" fill="#50606c"/><text x="216" y="143" fill="#7f929e" text-anchor="start" font-size="13">6</text>
+<circle cx="152" cy="165" r="8" fill="#50606c"/><text x="134" y="170" fill="#7f929e" text-anchor="end" font-size="13">7</text>
+<circle cx="198" cy="165" r="8" fill="#50606c"/><text x="216" y="170" fill="#7f929e" text-anchor="start" font-size="13">8</text>
+<circle cx="152" cy="192" r="8" fill="#50606c"/><text x="134" y="197" fill="#7f929e" text-anchor="end" font-size="13">9</text>
+<circle cx="198" cy="192" r="8" fill="#50606c"/><text x="216" y="197" fill="#7f929e" text-anchor="start" font-size="13">10</text>
+<circle cx="152" cy="219" r="8" fill="#50606c"/><text x="134" y="224" fill="#7f929e" text-anchor="end" font-size="13">11</text>
+<circle cx="198" cy="219" r="8" fill="#ffd07a"/><text x="216" y="224" fill="#f3f7f8" text-anchor="start" font-size="13">12</text>
+<text x="258" y="212" fill="#ffd07a" text-anchor="start" font-size="14">PI2</text>
+<circle cx="152" cy="246" r="8" fill="#50606c"/><text x="134" y="251" fill="#7f929e" text-anchor="end" font-size="13">13</text>
+<circle cx="198" cy="246" r="8" fill="#50606c"/><text x="216" y="251" fill="#7f929e" text-anchor="start" font-size="13">14</text>
+<circle cx="152" cy="273" r="8" fill="#50606c"/><text x="134" y="278" fill="#7f929e" text-anchor="end" font-size="13">15</text>
+<circle cx="198" cy="273" r="8" fill="#50606c"/><text x="216" y="278" fill="#7f929e" text-anchor="start" font-size="13">16</text>
+<circle cx="152" cy="300" r="8" fill="#ff6b6b"/><text x="134" y="305" fill="#f3f7f8" text-anchor="end" font-size="13">17</text>
+<text x="92" y="305" fill="#ff6b6b" text-anchor="end" font-size="14">3.3 V</text>
+<circle cx="198" cy="300" r="8" fill="#50606c"/><text x="216" y="305" fill="#7f929e" text-anchor="start" font-size="13">18</text>
+<circle cx="152" cy="327" r="8" fill="#50606c"/><text x="134" y="332" fill="#7f929e" text-anchor="end" font-size="13">19</text>
+<circle cx="198" cy="327" r="8" fill="#aeb9c2"/><text x="216" y="332" fill="#f3f7f8" text-anchor="start" font-size="13">20</text>
+<text x="258" y="345" fill="#aeb9c2" text-anchor="start" font-size="14">GND</text>
+<circle cx="152" cy="354" r="8" fill="#50606c"/><text x="134" y="359" fill="#7f929e" text-anchor="end" font-size="13">21</text>
+<circle cx="198" cy="354" r="8" fill="#50606c"/><text x="216" y="359" fill="#7f929e" text-anchor="start" font-size="13">22</text>
+<circle cx="152" cy="381" r="8" fill="#7ec8f2"/><text x="134" y="386" fill="#f3f7f8" text-anchor="end" font-size="13">23</text>
+<text x="92" y="386" fill="#7ec8f2" text-anchor="end" font-size="14">PB12</text>
+<circle cx="198" cy="381" r="8" fill="#c7a2f5"/><text x="216" y="386" fill="#f3f7f8" text-anchor="start" font-size="13">24</text>
+<text x="258" y="374" fill="#c7a2f5" text-anchor="start" font-size="14">PB11</text>
+<circle cx="152" cy="408" r="8" fill="#50606c"/><text x="134" y="413" fill="#7f929e" text-anchor="end" font-size="13">25</text>
+<circle cx="198" cy="408" r="8" fill="#50606c"/><text x="216" y="413" fill="#7f929e" text-anchor="start" font-size="13">26</text>
+<circle cx="152" cy="435" r="8" fill="#50606c"/><text x="134" y="440" fill="#7f929e" text-anchor="end" font-size="13">27</text>
+<circle cx="198" cy="435" r="8" fill="#50606c"/><text x="216" y="440" fill="#7f929e" text-anchor="start" font-size="13">28</text>
+<circle cx="152" cy="462" r="8" fill="#50606c"/><text x="134" y="467" fill="#7f929e" text-anchor="end" font-size="13">29</text>
+<circle cx="198" cy="462" r="8" fill="#50606c"/><text x="216" y="467" fill="#7f929e" text-anchor="start" font-size="13">30</text>
+<circle cx="152" cy="489" r="8" fill="#50606c"/><text x="134" y="494" fill="#7f929e" text-anchor="end" font-size="13">31</text>
+<circle cx="198" cy="489" r="8" fill="#50606c"/><text x="216" y="494" fill="#7f929e" text-anchor="start" font-size="13">32</text>
+<circle cx="152" cy="516" r="8" fill="#50606c"/><text x="134" y="521" fill="#7f929e" text-anchor="end" font-size="13">33</text>
+<circle cx="198" cy="516" r="8" fill="#50606c"/><text x="216" y="521" fill="#7f929e" text-anchor="start" font-size="13">34</text>
+<circle cx="152" cy="543" r="8" fill="#50606c"/><text x="134" y="548" fill="#7f929e" text-anchor="end" font-size="13">35</text>
+<circle cx="198" cy="543" r="8" fill="#8fe0a8"/><text x="216" y="548" fill="#f3f7f8" text-anchor="start" font-size="13">36</text>
+<text x="258" y="536" fill="#8fe0a8" text-anchor="start" font-size="14">PI3</text>
+<circle cx="152" cy="570" r="8" fill="#50606c"/><text x="134" y="575" fill="#7f929e" text-anchor="end" font-size="13">37</text>
+<circle cx="198" cy="570" r="8" fill="#50606c"/><text x="216" y="575" fill="#7f929e" text-anchor="start" font-size="13">38</text>
+<text x="258" y="575" fill="#7f929e" text-anchor="start" font-size="14">PI5</text>
+<circle cx="152" cy="597" r="8" fill="#50606c"/><text x="134" y="602" fill="#7f929e" text-anchor="end" font-size="13">39</text>
+<circle cx="198" cy="597" r="8" fill="#ff9d7a"/><text x="216" y="602" fill="#f3f7f8" text-anchor="start" font-size="13">40</text>
+<text x="258" y="590" fill="#ff9d7a" text-anchor="start" font-size="14">PI4</text>
+<path d="M240 219H390V366H574" fill="none" stroke="#ffd07a" stroke-width="3" stroke-linejoin="round"/>
+<path d="M160 300H175V313.5H330V150H574" fill="none" stroke="#ff6b6b" stroke-width="3" stroke-linejoin="round"/>
+<path d="M240 327H360V204H574" fill="none" stroke="#aeb9c2" stroke-width="3" stroke-linejoin="round"/>
+<path d="M160 381H175V394.5H480V420H574" fill="none" stroke="#7ec8f2" stroke-width="3" stroke-linejoin="round"/>
+<path d="M240 381H510V474H574" fill="none" stroke="#c7a2f5" stroke-width="3" stroke-linejoin="round"/>
+<path d="M240 543H450V258H574" fill="none" stroke="#8fe0a8" stroke-width="3" stroke-linejoin="round"/>
+<path d="M240 597H420V312H574" fill="none" stroke="#ff9d7a" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="576" cy="150" r="6" fill="#ff6b6b"/><text x="588" y="155" fill="#f3f7f8" font-size="13" font-weight="600">VCC</text>
+<circle cx="576" cy="204" r="6" fill="#aeb9c2"/><text x="588" y="209" fill="#f3f7f8" font-size="13" font-weight="600">GND</text>
+<circle cx="576" cy="258" r="6" fill="#8fe0a8"/><text x="588" y="263" fill="#f3f7f8" font-size="13" font-weight="600">SCL</text>
+<circle cx="576" cy="312" r="6" fill="#ff9d7a"/><text x="588" y="317" fill="#f3f7f8" font-size="13" font-weight="600">SDA</text>
+<circle cx="576" cy="366" r="6" fill="#ffd07a"/><text x="588" y="371" fill="#f3f7f8" font-size="13" font-weight="600">CS</text>
+<circle cx="576" cy="420" r="6" fill="#7ec8f2"/><text x="588" y="425" fill="#f3f7f8" font-size="13" font-weight="600">DC</text>
+<circle cx="576" cy="474" r="6" fill="#c7a2f5"/><text x="588" y="479" fill="#f3f7f8" font-size="13" font-weight="600">RST</text>
+<text x="450" y="588" fill="#a9b9c3">Backlight pin (BL or BLK), if your module has one: 3.3 V.</text><text x="450" y="610" fill="#a9b9c3">Leave pin 38 free, the SPI port claims it.</text></svg>
